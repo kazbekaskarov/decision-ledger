@@ -1,18 +1,58 @@
 modules:
   jira:issuePanel:
-    - key: decision-ledger-hello-world-issue-panel
-      resource: main
+    - key: decision-ledger-issue-panel
+      resource: issue-panel
       resolver:
         function: resolver
       render: native
-      title: Decision Ledger
+      title: Decisions
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  trigger:
+    - key: jira-issue-events
+      function: on-jira-issue
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+        - avi:jira:commented:issue
+    - key: confluence-page-events
+      function: on-confluence-page
+      events:
+        - avi:confluence:created:page
+        - avi:confluence:updated:page
+  consumer:
+    - key: scan-consumer
+      queue: scan-queue
+      resolver:
+        function: scan-consumer-fn
+        method: scan
+  sql:
+    - key: main
+      engine: mysql
+  llm:
+    - key: decision-llm
+      model:
+        - claude
   function:
     - key: resolver
       handler: index.handler
+    - key: on-jira-issue
+      handler: index.onJiraIssueEvent
+    - key: on-confluence-page
+      handler: index.onConfluencePageEvent
+    - key: scan-consumer-fn
+      handler: index.scanConsumer
 resources:
-  - key: main
-    path: src/frontend/index.jsx
+  - key: issue-panel
+    path: src/frontend/issuePanel.tsx
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:confluence-content.all
+    - read:confluence-content.summary
+    - read:page:confluence
+    - read:space:confluence
 app:
   runtime:
     name: nodejs24.x
