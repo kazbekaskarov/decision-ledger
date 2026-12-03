@@ -25,13 +25,29 @@ export async function handleDocs(docs: SourceDoc[], checkIds: Set<string>, deps:
   for (const doc of docs) {
     if (doc.authorAccountId === deps.appAccountId) continue;
     const extracted = await processSource(doc, deps);
+    console.info('[decision-ledger] extracted', JSON.stringify({ id: doc.id, ...extracted }));
     if (checkIds.has(doc.id) && extracted.status === 'processed') {
-      await checkSource(doc, deps, postComment);
+      const checked = await checkSource(doc, deps, postComment);
+      console.info('[decision-ledger] checked', JSON.stringify({ id: doc.id, ...checked }));
     }
   }
 }
 
+async function logged(name: string, run: () => Promise<void>): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    console.error(`[decision-ledger] ${name} failed`, error instanceof Error ? error.stack ?? error.message : error);
+    throw error;
+  }
+}
+
 export async function onJiraIssueEvent(event: JiraIssueEvent): Promise<void> {
+  console.info('[decision-ledger] jira event', event.issue?.key);
+  return logged('jira event', () => handleJiraIssueEvent(event));
+}
+
+async function handleJiraIssueEvent(event: JiraIssueEvent): Promise<void> {
   const issueKey = event.issue?.key;
   if (!issueKey) return;
   const deps = await buildDeps();
@@ -43,6 +59,11 @@ export async function onJiraIssueEvent(event: JiraIssueEvent): Promise<void> {
 }
 
 export async function onConfluencePageEvent(event: ConfluencePageEvent): Promise<void> {
+  console.info('[decision-ledger] confluence event', event.content?.id);
+  return logged('confluence event', () => handleConfluencePageEvent(event));
+}
+
+async function handleConfluencePageEvent(event: ConfluencePageEvent): Promise<void> {
   const pageId = event.content?.id;
   if (!pageId) return;
   const deps = await buildDeps();

@@ -24,7 +24,8 @@ export function createVisibilityFilter(
     let visible = false;
     try {
       visible = await checker.canView(accountId, type, sourceId);
-    } catch {
+    } catch (error) {
+      console.warn('[decision-ledger] access check failed; hiding source', type, sourceId, error instanceof Error ? error.message : error);
       visible = false;
     }
     cache.set(key, { visible, at: now() });
