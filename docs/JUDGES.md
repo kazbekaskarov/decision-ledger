@@ -1,6 +1,89 @@
 # Decision Ledger — notes for judges
 
-## MCP: Decision Ledger inside coding agents
+Decision Ledger finds the decisions a software team has already made in Confluence pages and Jira
+issues. It keeps them in one ledger, each with its source link and a verbatim quote. It flags new
+work that contradicts them: in the Jira issue, in Rovo chat, and inside coding agents over MCP.
+
+The whole walk-through takes about 15 minutes.
+
+## What you need
+
+- An Atlassian Cloud site with **Jira and Confluence** where you are a site admin. A free developer
+  site works: <https://go.atlassian.com/cloud-dev>.
+- **Rovo** turned on for that site (Atlassian Administration → Rovo), for step 6.
+- One **Jira software project** (Scrum or Kanban). Jira Product Discovery projects do not show issue
+  panels, so the app does not offer them. You also need one **Confluence space**. Empty ones are best.
+- Optional, for step 7: [Claude Code](https://claude.com/claude-code) or another MCP client.
+
+## 1. Install
+
+1. Open the installation link: **`<INSTALL LINK — see the Devpost submission>`**.
+2. Pick your site and install the app in **both Jira and Confluence**.
+3. Approve the requested permissions. The app reads issues, pages and comments, writes the demo
+   content in step 2, and uses the Forge LLM. The LLM runs inside Atlassian, so no content leaves
+   Atlassian's platform.
+
+## 2. Load the demo data
+
+1. In Jira, open **Settings (⚙) → Apps → Decision Ledger**. This is the admin page.
+2. Under **Scan existing content**, pick your Jira project and your Confluence space.
+3. Click **Load demo data**. This creates 4 Confluence pages and 6 Jira issues and scans them. When the
+   scan result appears, wait about a minute more for the per-issue checks.
+
+The demo data covers a Payments Platform team:
+
+| Source | What is decided there |
+|---|---|
+| *Architecture Decision Log — Payments Platform* (page) | Four Confluence decision items: PostgreSQL, not MongoDB; no Safari for dashboard v1; feature flags removed within 30 days; URL-path API versioning. These are **active** immediately. |
+| *Platform sync — meeting notes* (page) | "We will not adopt GraphQL for the public API", written as prose. The AI finds it as a **candidate**. |
+| *Payments API guidelines* (page) | RFC 7807 errors and gateway-only rate limits, both **candidates**. "Ideas for later" is not picked up. |
+| *Merchant dashboard — browser support update* (page) | Reverses the Safari decision. It becomes a candidate that **replaces** ADR-002. |
+| 6 Jira issues | Decisions agreed in comments, plus *Spike: evaluate MongoDB as the event store*, which contradicts ADR-001. |
+
+## 3. Review the ledger
+
+Open your Jira project and click **Decision Ledger** in the project sidebar.
+
+- The active decisions carry links back to the ADR page.
+- Candidates wait for a person. Find **"We will not adopt GraphQL…"**, open it and click **Confirm decision**.
+  It becomes active. Nothing becomes active without a person, apart from Confluence decision items,
+  which already are explicit decisions.
+- Open the Safari candidate from the browser-support update. Its panel card says **Would replace: …** ADR-002.
+  **Confirm decision** it, and ADR-002 becomes *superseded* with a link to the new decision.
+
+## 4. See a conflict on an existing issue
+
+Open the issue **Spike: evaluate MongoDB as the event store for the ledger service**. Click the
+Decision Ledger icon under the issue title, then **Decisions**.
+
+The panel shows an **open conflict** with "PostgreSQL as the primary datastore", including the ADR
+quote and an explanation. **People to loop in** lists the people connected to the ADR page and the
+issue, read from the Teamwork Graph. **Not a conflict** and **Accept as change** resolve it.
+
+## 5. Create a contradicting issue
+
+Create an issue in the same project:
+
+- Summary: `Add a GraphQL endpoint for partner reporting`
+- Description: `Partners want flexible reporting queries, so we add a GraphQL endpoint next to the REST API.`
+
+After about 30 seconds, reload the issue and open the **Decisions** panel. It shows a conflict with
+the GraphQL decision you confirmed in step 3. In Confluence, every page shows a **Decisions** byline
+item with the decisions that page holds.
+
+## 6. Ask Rovo
+
+Open Rovo chat (the Rovo button in the top bar), choose **Agents → Decision Keeper**, and ask:
+
+- *Why did we drop GraphQL?*
+- *Which issues contradict our decisions right now?*
+- *Is this OK: "Store ledger events in MongoDB for flexible schemas"?*
+
+Every answer names the decision, its status, the source link and a quote. Decision Keeper is listed
+twice because the app is installed in both Jira and Confluence. The two copies read the same ledger,
+so either one works.
+
+## 7. Decision Ledger inside coding agents (MCP)
 
 Decision Ledger exposes its five Rovo actions as tools through a Forge `rovo:mcp` module, so coding
 agents such as Claude Code or Cursor can check team decisions before they write code.
@@ -16,8 +99,6 @@ agents such as Claude Code or Cursor can check team decisions before they write 
 Every tool runs as the signed-in user and returns only decisions whose Jira issue or Confluence page
 that user can open.
 
-### Try it
-
 1. A site admin enables the tools. In Atlassian Administration, open the site, then **Connected
    apps → Decision Ledger → Tools → Enable tools**. The app is installed in both Jira and Confluence,
    so do this for both entries. Until both are enabled, the MCP endpoint answers that the app "is
@@ -26,8 +107,30 @@ that user can open.
    ```bash
    claude mcp add --transport http decision-ledger https://mcp.atlassian.com/forge/f4b4ad74-84a2-4360-b08f-dd0973bdf627
    ```
-   Then run `/mcp` in Claude Code and sign in with your Atlassian account (OAuth 2.1).
+   Then run `/mcp` in Claude Code, choose `decision-ledger`, and sign in with your Atlassian account.
+   Pick the site where you installed the app.
 3. Open a repository with [`demo/claude-code/CLAUDE.md`](../demo/claude-code/CLAUDE.md) and ask, for
    example: *"Add a MongoDB-backed event store for the ledger service."* The agent calls
    `check-text-for-conflicts`. It finds the active decision "PostgreSQL as primary datastore" from the
    Architecture Decision Log, quotes it with its link, and asks before writing any code.
+
+## Limits and settings
+
+- **AI usage.** The admin page shows the AI calls made today and has a daily limit (default 200).
+  Loading the demo data uses about 20 calls. When the limit is reached, new content waits for the
+  next day's scan, and Rovo tells the user that the limit is reached.
+- **Turning it off.** *Scan new and edited issues and pages automatically* switches off every AI
+  call.
+- **Comments on issues.** *Post a comment on issues that contradict a decision* is off by default.
+  The panel shows conflicts either way.
+- **Permissions.** Panels, the ledger, Rovo and MCP show a decision only to users who can open the
+  issue or page it came from.
+
+## Bonus categories
+
+| Category | Where |
+|---|---|
+| Rovo | `rovo:agent` *Decision Keeper* with five actions (step 6). |
+| MCP | `rovo:mcp` server exposing the same five actions (step 7). |
+| Teamwork Graph | *People to loop in* on conflicts, from the curated `confluencePageContributors`, `confluencePageOwners` and `jiraWorkItemComments` queries (step 4). |
+| Runs on Atlassian | Forge functions, Forge SQL, Forge LLM and Forge queues only, with no external egress. |
