@@ -109,3 +109,14 @@ describe('memory settings, sources and usage', () => {
     expect(await deps.usage.llmCallsOn('2026-12-04')).toBe(0);
   });
 });
+
+describe('matchesFilter with linked spaces', () => {
+  it('keeps decisions from the project or a linked space, drops others', async () => {
+    const { matchesFilter } = await import('../../src/core/ports');
+    const { makeDecision } = await import('../helpers');
+    const filter = { projectKey: 'PAY', linkedSpaceKeys: ['ENG'] };
+    expect(matchesFilter(makeDecision({ scopeProjectKey: 'PAY', scopeSpaceKey: null }), filter)).toBe(true);
+    expect(matchesFilter(makeDecision({ scopeProjectKey: null, scopeSpaceKey: 'ENG' }), filter)).toBe(true);
+    expect(matchesFilter(makeDecision({ scopeProjectKey: null, scopeSpaceKey: 'HR' }), filter)).toBe(false);
+  });
+});

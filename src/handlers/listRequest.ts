@@ -32,3 +32,11 @@ export function parseListRequest(payload: Record<string, unknown>, contextProjec
     offset: Math.max(intOr(payload.offset ?? 0, 0), 0),
   };
 }
+
+/** Confluence spaces the admin linked to this project. */
+export function linkedSpaces(map: Record<string, string>, projectKey: string | undefined): string[] {
+  if (!projectKey) return [];
+  return Object.entries(map)
+    .filter(([, project]) => project === projectKey)
+    .map(([space]) => space);
+}

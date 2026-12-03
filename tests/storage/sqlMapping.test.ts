@@ -41,3 +41,15 @@ describe('buildDecisionWhere', () => {
     });
   });
 });
+
+describe('buildDecisionWhere with linked spaces', () => {
+  it('matches the project or any space linked to it', () => {
+    const { clause, params } = buildDecisionWhere({ projectKey: 'PAY', linkedSpaceKeys: ['ENG', 'OPS'] });
+    expect(clause).toBe('WHERE (scope_project_key = ? OR scope_space_key IN (?, ?))');
+    expect(params).toEqual(['PAY', 'ENG', 'OPS']);
+  });
+
+  it('falls back to the project alone when no spaces are linked', () => {
+    expect(buildDecisionWhere({ projectKey: 'PAY', linkedSpaceKeys: [] }).clause).toBe('WHERE scope_project_key = ?');
+  });
+});

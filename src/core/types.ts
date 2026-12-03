@@ -66,4 +66,14 @@ export interface Settings {
   autoComment: boolean;
   dailyLlmQuota: number;
   spaceProjectMap: Record<string, string>;
+  /** Outcome of the most recent bulk scan, shown on the admin page. */
+  lastScan?: ScanStatus;
+}
+
+export interface ScanStatus {
+  state: 'running' | 'done' | 'failed';
+  target: string;
+  at: string;
+  summary: { processed: number; unchanged: number; deferred: number; created: number } | null;
+  error: string | null;
 }

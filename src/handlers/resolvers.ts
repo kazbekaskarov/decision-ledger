@@ -10,7 +10,11 @@ import {
 } from '../core/lifecycle';
 import { createVisibilityFilter } from '../core/visibility';
 import { enqueueScan } from './queue';
-import { parseListRequest } from './listRequest';
+import { parseSettingsPatch, requireAdminModule } from './admin';
+import { listPickerOptions, seedDemo } from '../atlassian/demo';
+import { fetchPageDoc } from '../atlassian/confluence';
+import { processSource } from '../core/pipeline/extraction';
+import { linkedSpaces, parseListRequest } from './listRequest';
 import { getDecisionDetail, getPanelData, listDecisionsPage } from './panel';
 import { buildDeps } from './runtime';
 import { DEFAULT_SETTINGS } from '../core/ports';
@@ -20,7 +24,7 @@ const visible = createVisibilityFilter(createAsUserChecker());
 
 interface ResolverRequest {
   payload: Record<string, unknown>;
-  context: { accountId?: string; extension?: Record<string, any> };
+  context: { accountId?: string; moduleKey?: string; extension?: Record<string, any> };
 }
 
 function accountOf(req: ResolverRequest): string {
@@ -49,7 +53,9 @@ resolver.define('getPagePanel', async (req: ResolverRequest) => {
 resolver.define('listDecisions', async (req: ResolverRequest) => {
   const contextProject = req.context.extension?.project?.key;
   const filter = parseListRequest(req.payload, typeof contextProject === 'string' ? contextProject : undefined);
-  return listDecisionsPage(filter, accountOf(req), await buildDeps(), visible);
+  const deps = await buildDeps();
+  const linkedSpaceKeys = linkedSpaces((await deps.settings.get()).spaceProjectMap, filter.projectKey);
+  return listDecisionsPage({ ...filter, linkedSpaceKeys }, accountOf(req), deps, visible);
 });
 
 resolver.define('getDecision', async (req: ResolverRequest) =>
@@ -90,37 +96,50 @@ resolver.define('acceptConflictAsChange', async (req: ResolverRequest) =>
   acceptConflictAsChange(str(req.payload.id, 'id'), accountOf(req), await buildDeps()),
 );
 
-resolver.define('getAdmin', async () => {
+resolver.define('getAdmin', async (req: ResolverRequest) => {
+  requireAdminModule(req.context);
   const deps = await buildDeps();
   return { settings: await deps.settings.get(), llmCallsToday: await deps.usage.llmCallsOn(utcDay(deps.now())) };
 });
 
+resolver.define('getAdminOptions', async (req: ResolverRequest) => {
+  requireAdminModule(req.context);
+  return listPickerOptions();
+});
+
 resolver.define('updateSettings', async (req: ResolverRequest) => {
-  const p = req.payload;
-  const patch: Record<string, unknown> = {};
-  if (p.autoScanEnabled !== undefined) {
-    if (typeof p.autoScanEnabled !== 'boolean') throw new Error('autoScanEnabled must be boolean');
-    patch.autoScanEnabled = p.autoScanEnabled;
-  }
-  if (p.autoComment !== undefined) {
-    if (typeof p.autoComment !== 'boolean') throw new Error('autoComment must be boolean');
-    patch.autoComment = p.autoComment;
-  }
-  if (p.dailyLlmQuota !== undefined) {
-    const q = Number(p.dailyLlmQuota);
-    if (!Number.isInteger(q) || q < 0 || q > 5000) throw new Error('dailyLlmQuota must be an integer 0–5000');
-    patch.dailyLlmQuota = q;
-  }
+  requireAdminModule(req.context);
+  const patch = parseSettingsPatch(req.payload);
   const deps = await buildDeps();
   return deps.settings.set({ ...DEFAULT_SETTINGS, ...(await deps.settings.get()), ...patch });
 });
 
+function scanTarget(payload: Record<string, unknown>): { projectKey?: string; spaceKey?: string } {
+  const projectKey = typeof payload.projectKey === 'string' && payload.projectKey.trim() ? payload.projectKey.trim() : undefined;
+  const spaceKey = typeof payload.spaceKey === 'string' && payload.spaceKey.trim() ? payload.spaceKey.trim() : undefined;
+  return { projectKey, spaceKey };
+}
+
 resolver.define('startScan', async (req: ResolverRequest) => {
-  const projectKey = typeof req.payload.projectKey === 'string' ? req.payload.projectKey.trim() : undefined;
-  const spaceKey = typeof req.payload.spaceKey === 'string' ? req.payload.spaceKey.trim() : undefined;
+  requireAdminModule(req.context);
+  const { projectKey, spaceKey } = scanTarget(req.payload);
   if (!projectKey && !spaceKey) throw new Error('Choose a project or a space to scan');
-  await enqueueScan({ kind: 'scan', projectKey: projectKey || undefined, spaceKey: spaceKey || undefined, requestedBy: accountOf(req) });
+  await enqueueScan({ kind: 'scan', projectKey, spaceKey, requestedBy: accountOf(req) });
   return { queued: true };
+});
+
+resolver.define('loadDemoData', async (req: ResolverRequest) => {
+  requireAdminModule(req.context);
+  const { projectKey, spaceKey } = scanTarget(req.payload);
+  if (!projectKey || !spaceKey) throw new Error('Choose both a project and a space for the demo data');
+  const deps = await buildDeps();
+  const settings = await deps.settings.get();
+  await deps.settings.set({ ...settings, spaceProjectMap: { ...settings.spaceProjectMap, [spaceKey]: projectKey } });
+  const seeded = await seedDemo(projectKey, spaceKey, async (pageId) => {
+    await processSource(await fetchPageDoc(pageId), deps);
+  });
+  await enqueueScan({ kind: 'scan', projectKey, spaceKey, requestedBy: accountOf(req) });
+  return { pagesCreated: seeded.pageIds.length, issuesCreated: seeded.issueKeys.length };
 });
 
 export const handler = resolver.getDefinitions();

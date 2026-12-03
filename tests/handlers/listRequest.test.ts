@@ -35,3 +35,11 @@ describe('parseListRequest', () => {
     expect(parseListRequest({ limit: 0 }, 'PAY').limit).toBe(1);
   });
 });
+
+describe('linkedSpaces', () => {
+  it('returns the spaces mapped to the project', async () => {
+    const { linkedSpaces } = await import('../../src/handlers/listRequest');
+    expect(linkedSpaces({ ENG: 'PAY', OPS: 'PAY', HR: 'PEOPLE' }, 'PAY')).toEqual(['ENG', 'OPS']);
+    expect(linkedSpaces({ ENG: 'PAY' }, undefined)).toEqual([]);
+  });
+});

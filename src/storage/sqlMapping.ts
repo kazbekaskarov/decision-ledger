@@ -150,8 +150,14 @@ export function buildDecisionWhere(f: DecisionFilter): { clause: string; params:
     params.push(...f.status);
   }
   if (f.projectKey) {
-    parts.push('scope_project_key = ?');
-    params.push(f.projectKey);
+    const spaces = f.linkedSpaceKeys ?? [];
+    if (spaces.length > 0) {
+      parts.push(`(scope_project_key = ? OR scope_space_key IN (${spaces.map(() => '?').join(', ')}))`);
+      params.push(f.projectKey, ...spaces);
+    } else {
+      parts.push('scope_project_key = ?');
+      params.push(f.projectKey);
+    }
   }
   if (f.spaceKey) {
     parts.push('scope_space_key = ?');

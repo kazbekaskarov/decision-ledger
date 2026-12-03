@@ -12,6 +12,8 @@ export interface DecisionFilter {
   status?: DecisionStatus[];
   q?: string;
   projectKey?: string;
+  /** With projectKey: also match decisions from these Confluence spaces (the admin's space→project links). */
+  linkedSpaceKeys?: string[];
   spaceKey?: string;
   sourceId?: string;
   limit?: number;
@@ -95,7 +97,11 @@ export const DEFAULT_SETTINGS: Settings = {
 /** Applies the filter's non-paging conditions; shared by in-memory repos and tests. */
 export function matchesFilter(d: Decision, f: DecisionFilter): boolean {
   if (f.status && !f.status.includes(d.status)) return false;
-  if (f.projectKey && d.scopeProjectKey !== f.projectKey) return false;
+  if (f.projectKey) {
+    const inProject = d.scopeProjectKey === f.projectKey;
+    const inLinkedSpace = d.scopeSpaceKey !== null && (f.linkedSpaceKeys ?? []).includes(d.scopeSpaceKey);
+    if (!inProject && !inLinkedSpace) return false;
+  }
   if (f.spaceKey && d.scopeSpaceKey !== f.spaceKey) return false;
   if (f.sourceId && d.sourceId !== f.sourceId) return false;
   if (f.q) {

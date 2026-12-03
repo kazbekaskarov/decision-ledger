@@ -1,28 +1,36 @@
-import { Queue } from '@forge/events';
-import Resolver from '@forge/resolver';
+import { Queue, type AsyncEvent } from '@forge/events';
 import { MAX_SCAN_DOCS } from '../config';
 import { fetchPageDoc, listSpacePageIds } from '../atlassian/confluence';
 import { fetchIssueDocs, listProjectIssueKeys } from '../atlassian/jira';
-import { scanSources } from '../core/pipeline/extraction';
+import { scanSources, type ScanSummary } from '../core/pipeline/extraction';
+import { withScanStatus } from '../core/scanStatus';
 import type { SourceDoc } from '../core/types';
 import { buildDeps } from './runtime';
 
-export interface ScanRequest {
+export type ScanRequest = {
   kind: 'scan';
   projectKey?: string;
   spaceKey?: string;
   requestedBy: string;
-}
+};
 
-export const scanQueue = new Queue({ key: 'scan-queue' });
+export const scanQueue = new Queue<ScanRequest>({ key: 'scan-queue' });
 
 export async function enqueueScan(request: ScanRequest): Promise<void> {
-  await scanQueue.push([{ body: { ...request } }]);
+  await scanQueue.push({ body: { ...request } });
 }
 
 /** Bulk scan of one project and/or space, capped at MAX_SCAN_DOCS documents per run. */
 export async function runScan(request: ScanRequest): Promise<void> {
   const deps = await buildDeps();
+  const target = [request.projectKey && `project ${request.projectKey}`, request.spaceKey && `space ${request.spaceKey}`]
+    .filter(Boolean)
+    .join(' + ');
+  const summary = await withScanStatus(deps, target, () => collectAndScan(request, deps));
+  console.info('[decision-ledger] scan finished', JSON.stringify({ ...request, ...summary }));
+}
+
+async function collectAndScan(request: ScanRequest, deps: Awaited<ReturnType<typeof buildDeps>>): Promise<ScanSummary> {
   const docs: SourceDoc[] = [];
 
   if (request.spaceKey) {
@@ -39,12 +47,10 @@ export async function runScan(request: ScanRequest): Promise<void> {
   }
 
   const ownDocsRemoved = docs.filter((d) => d.authorAccountId !== deps.appAccountId);
-  const summary = await scanSources(ownDocsRemoved, deps);
-  console.info('[decision-ledger] scan finished', JSON.stringify({ ...request, ...summary }));
+  return scanSources(ownDocsRemoved, deps);
 }
 
-const consumer = new Resolver();
-consumer.define('scan', async (req: { payload: ScanRequest }) => runScan(req.payload));
-
-/** Queue consumer for `scan-queue` (manifest: consumer.resolver.method = scan). */
-export const scanConsumer = consumer.getDefinitions();
+/** Queue consumer for `scan-queue` (manifest: consumer.function = scan-consumer-fn); the pushed request is `event.body`. */
+export async function scanConsumer(event: AsyncEvent<ScanRequest>): Promise<void> {
+  await runScan(event.body);
+}
