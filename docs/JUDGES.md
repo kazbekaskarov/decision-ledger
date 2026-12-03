@@ -19,7 +19,9 @@ that user can open.
 ### Try it
 
 1. A site admin enables the tools. In Atlassian Administration, open the site, then **Connected
-   apps → Decision Ledger → Tools → Enable tools**.
+   apps → Decision Ledger → Tools → Enable tools**. The app is installed in both Jira and Confluence,
+   so do this for both entries. Until both are enabled, the MCP endpoint answers that the app "is
+   not allowed to expose its tools over the external MCP endpoint".
 2. Add the server to Claude Code:
    ```bash
    claude mcp add --transport http decision-ledger https://mcp.atlassian.com/forge/f4b4ad74-84a2-4360-b08f-dd0973bdf627
