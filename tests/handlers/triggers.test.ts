@@ -31,4 +31,21 @@ describe('handleDocs', () => {
     expect(models.filter((m) => m === 'small')).toHaveLength(2);
     expect(models.filter((m) => m === 'large')).toHaveLength(1);
   });
+
+  it('still checks a document for conflicts when a scan already extracted it', async () => {
+    const llm = new FakeLlm();
+    const deps = createMemoryDeps({ llm });
+    const { id: _i, createdAt: _c, ...active } = (await import('../helpers')).makeDecision({
+      statement: 'We will use Postgres for reporting storage.',
+      tags: ['postgres'],
+    });
+    await deps.decisions.insert(active);
+    const issue = makeDoc({ id: 'ACME-1', text: 'Postgres reporting storage migration' });
+    const { processSource } = await import('../../src/core/pipeline/extraction');
+    await processSource(issue, deps); // the scan got there first
+
+    await handleDocs([issue], new Set(['ACME-1']), deps);
+    await handleDocs([issue], new Set(['ACME-1']), deps); // a duplicate event for the same content
+    expect(llm.calls.filter((c) => c.model === 'large')).toHaveLength(1);
+  });
 });
