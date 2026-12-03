@@ -7,6 +7,13 @@ modules:
       render: native
       title: Decisions
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:projectPage:
+    - key: decision-ledger-project-page
+      resource: ledger-page
+      resolver:
+        function: resolver
+      render: native
+      title: Decision Ledger
   trigger:
     - key: jira-issue-events
       function: on-jira-issue
@@ -44,6 +51,8 @@ modules:
 resources:
   - key: issue-panel
     path: src/frontend/issuePanel.tsx
+  - key: ledger-page
+    path: src/frontend/ledgerPage.tsx
 permissions:
   scopes:
     - read:jira-work

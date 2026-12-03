@@ -8,9 +8,9 @@ import {
   rejectDecision,
   supersedeDecision,
 } from '../core/lifecycle';
-import type { DecisionStatus } from '../core/types';
 import { createVisibilityFilter } from '../core/visibility';
 import { enqueueScan } from './queue';
+import { parseListRequest } from './listRequest';
 import { getDecisionDetail, getPanelData, listDecisionsPage } from './panel';
 import { buildDeps } from './runtime';
 import { DEFAULT_SETTINGS } from '../core/ports';
@@ -47,20 +47,9 @@ resolver.define('getPagePanel', async (req: ResolverRequest) => {
 });
 
 resolver.define('listDecisions', async (req: ResolverRequest) => {
-  const p = req.payload;
-  const status = Array.isArray(p.status) ? (p.status as DecisionStatus[]) : undefined;
-  return listDecisionsPage(
-    {
-      status,
-      q: typeof p.q === 'string' && p.q.trim() ? p.q.trim() : undefined,
-      projectKey: typeof p.projectKey === 'string' ? p.projectKey : undefined,
-      limit: Math.min(Number(p.limit ?? 20), 100),
-      offset: Math.max(Number(p.offset ?? 0), 0),
-    },
-    accountOf(req),
-    await buildDeps(),
-    visible,
-  );
+  const contextProject = req.context.extension?.project?.key;
+  const filter = parseListRequest(req.payload, typeof contextProject === 'string' ? contextProject : undefined);
+  return listDecisionsPage(filter, accountOf(req), await buildDeps(), visible);
 });
 
 resolver.define('getDecision', async (req: ResolverRequest) =>
