@@ -36,8 +36,15 @@ Return ONLY JSON of the form {"decisions":[{"title":string,"statement":string,"r
 - confidence: 0 to 1, how sure you are that this is a settled decision.
 If there are no decisions, return {"decisions":[]}.`;
 
+/** Issue summaries and descriptions say what to build; a decision there has to be stated as one. */
+const ISSUE_NOTE =
+  'this is a Jira issue summary and description, which describes work to be done. ' +
+  'Extract a decision only where the text explicitly states one ("Decision:", "we decided", "agreed"); ' +
+  'the work the issue proposes or plans is not a decision.';
+
 export function buildExtractionPrompt(doc: SourceDoc): { system: string; user: string } {
-  const user = `Title: ${doc.title}\nSource: ${doc.type} ${doc.id}\n\nContent:\n${truncate(doc.text)}`;
+  const note = doc.type === 'jira_issue' ? `\nNote: ${ISSUE_NOTE}` : '';
+  const user = `Title: ${doc.title}\nSource: ${doc.type} ${doc.id}${note}\n\nContent:\n${truncate(doc.text)}`;
   return { system: SYSTEM_PROMPT, user };
 }
 

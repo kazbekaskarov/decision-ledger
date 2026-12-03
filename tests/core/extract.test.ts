@@ -74,4 +74,14 @@ describe('buildExtractionPrompt', () => {
     expect(system).toContain('verbatim');
     expect(system).toContain('JSON');
   });
+
+  it('tells the model that a Jira issue describes work, so only an explicitly stated decision counts', () => {
+    const base = { url: 'https://x', title: 'Add a GraphQL endpoint', text: 'so we add a GraphQL endpoint', updatedAt: '2026-12-03T00:00:00Z' };
+    const issue = buildExtractionPrompt({ ...base, type: 'jira_issue', id: 'KAN-7' });
+    const comment = buildExtractionPrompt({ ...base, type: 'jira_comment', id: 'KAN-7#1' });
+    const page = buildExtractionPrompt({ ...base, type: 'confluence_page', id: '1' });
+    expect(issue.user).toContain('describes work to be done');
+    expect(comment.user).not.toContain('describes work to be done');
+    expect(page.user).not.toContain('describes work to be done');
+  });
 });
