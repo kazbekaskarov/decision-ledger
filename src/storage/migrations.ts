@@ -70,6 +70,8 @@ export const MIGRATIONS: Array<[name: string, statement: string]> = [
       calls INT NOT NULL
     )`,
   ],
+  ['v011_conflicts_open_key', 'ALTER TABLE conflicts ADD COLUMN open_key VARCHAR(400) NULL'],
+  ['v012_uq_conflicts_open_key', 'CREATE UNIQUE INDEX uq_conflicts_open_key ON conflicts (open_key)'],
 ];
 
 let migrated: Promise<void> | null = null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { excerptInSource, normalize, tokenize, truncate } from '../../src/core/text';
+import { clipTitle, excerptInSource, normalize, tokenize, truncate } from '../../src/core/text';
 import { contentHash } from '../../src/core/hash';
 
 describe('excerptInSource', () => {
@@ -40,5 +40,22 @@ describe('contentHash', () => {
     expect(contentHash('a')).toBe(contentHash('a'));
     expect(contentHash('a')).not.toBe(contentHash('b'));
     expect(contentHash('a')).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe('clipTitle', () => {
+  it('keeps a short title as is, without surrounding whitespace', () => {
+    expect(clipTitle('  Use Postgres  ')).toBe('Use Postgres');
+  });
+
+  it('cuts a long title at a word boundary within 80 characters and marks the cut', () => {
+    const long = 'We will keep the public API on REST and will not adopt GraphQL for partner integrations this year';
+    const out = clipTitle(long);
+    expect(out.length).toBeLessThanOrEqual(80);
+    expect(out).toBe('We will keep the public API on REST and will not adopt GraphQL for partner…');
+  });
+
+  it('cuts a single overlong word hard', () => {
+    expect(clipTitle('x'.repeat(100))).toBe(`${'x'.repeat(79)}…`);
   });
 });

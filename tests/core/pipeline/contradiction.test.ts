@@ -58,6 +58,16 @@ describe('checkSource', () => {
     expect(await deps.conflicts.listForTarget('jira_issue', 'ACME-7')).toHaveLength(1);
   });
 
+  it('keeps one open conflict when two events check the same issue at once', async () => {
+    let decisionId = '';
+    const deps = createMemoryDeps({ llm: verdictLlm('conflict', () => decisionId) });
+    decisionId = (await seedGraphqlDecision(deps)).id;
+    const doc = makeDoc({ id: 'ACME-7', text: ISSUE_TEXT });
+    const results = await Promise.all([checkSource(doc, deps), checkSource(doc, deps)]);
+    expect(results.map((r) => r.conflicts).sort()).toEqual([0, 1]);
+    expect(await deps.conflicts.listForTarget('jira_issue', 'ACME-7', 'open')).toHaveLength(1);
+  });
+
   it('turns a reversal into a superseding candidate instead of a conflict', async () => {
     let decisionId = '';
     const deps = createMemoryDeps({ llm: verdictLlm('reversal', () => decisionId) });

@@ -50,6 +50,26 @@ describe('processSource', () => {
     expect(llm.calls).toHaveLength(1);
   });
 
+  it('processes one document once when two events for it arrive at the same time', async () => {
+    const llm = new FakeLlm(() => extractionResponse([POSTGRES]));
+    const deps = createMemoryDeps({ llm });
+    const results = await Promise.all([processSource(makeDoc(), deps), processSource(makeDoc(), deps)]);
+    expect(results.map((r) => r.status).sort()).toEqual(['processed', 'unchanged']);
+    expect(llm.calls).toHaveLength(1);
+  });
+
+  it('retries a document on the next event when the LLM call failed', async () => {
+    let fail = true;
+    const llm = new FakeLlm(() => {
+      if (fail) throw new Error('LLM unavailable');
+      return extractionResponse([POSTGRES]);
+    });
+    const deps = createMemoryDeps({ llm });
+    await expect(processSource(makeDoc(), deps)).rejects.toThrow('LLM unavailable');
+    fail = false;
+    expect(await processSource(makeDoc(), deps)).toEqual({ status: 'processed', created: 1 });
+  });
+
   it('returns empty for blank text without calling the LLM', async () => {
     const llm = new FakeLlm();
     const deps = createMemoryDeps({ llm });
@@ -90,7 +110,7 @@ describe('scanSources', () => {
 
     const first = await scanSources(docs, deps);
     expect(first).toEqual({ processed: 3, unchanged: 0, deferred: 2, created: 0 });
-    expect(await deps.sources.getHash('jira_issue', 'ACME-4')).toBeNull();
+    expect(await deps.sources.getHash('jira_issue', 'ACME-4')).toBeFalsy(); // not marked processed
 
     current = new Date('2026-12-04T12:00:00Z');
     const second = await scanSources(docs, deps);

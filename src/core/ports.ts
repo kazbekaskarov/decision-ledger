@@ -32,6 +32,8 @@ export type NewConflict = Omit<Conflict, 'id' | 'createdAt'>;
 
 export interface ConflictRepo {
   insert(c: NewConflict): Promise<Conflict>;
+  /** Inserts an open conflict unless one is already open for the same decision and target; null when it was. */
+  insertIfNoOpen(c: NewConflict): Promise<Conflict | null>;
   get(id: string): Promise<Conflict | null>;
   update(id: string, patch: Partial<Conflict>): Promise<Conflict>;
   listForTarget(targetType: Conflict['targetType'], targetId: string, status?: ConflictStatus): Promise<Conflict[]>;
@@ -42,6 +44,8 @@ export interface ConflictRepo {
 export interface SourceRepo {
   getHash(type: SourceType, id: string): Promise<string | null>;
   setHash(type: SourceType, id: string, hash: string): Promise<void>;
+  /** Atomically stores `hash` unless it is already stored; true when this caller changed it and so owns the work. */
+  claimHash(type: SourceType, id: string, hash: string): Promise<boolean>;
 }
 
 export interface SettingsRepo {

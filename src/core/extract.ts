@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MIN_EXTRACTION_CONFIDENCE } from '../config';
-import { excerptInSource, truncate } from './text';
+import { excerptInSource, truncate, clipTitle } from './text';
 import type { SourceDoc } from './types';
 
 export interface ExtractedDecision {
@@ -24,6 +24,9 @@ const itemSchema = z.object({
 const SYSTEM_PROMPT = `You extract team decisions from Atlassian Jira and Confluence content.
 A decision is an explicit, settled choice the team has made ("we decided", "we will", "we will not", "agreed").
 Ignore proposals, open questions, brainstorming, and tentative language ("maybe", "let's try", "should we").
+A decision constrains future work beyond the current ticket: a technology, architecture, API, policy or process choice.
+The work a ticket itself describes is not a decision: its plan, steps, tasks, acceptance criteria or "we will implement X" for this ticket.
+Lines starting with "Plan:", "Steps:", "TODO:" or "Acceptance criteria:" are work, not decisions, unless they explicitly state a settled team-wide choice.
 Return ONLY JSON of the form {"decisions":[{"title":string,"statement":string,"rationale":string|null,"excerpt":string,"tags":string[],"confidence":number}]}.
 - title: at most 80 characters.
 - statement: the decision in one clear sentence.
@@ -61,7 +64,7 @@ export function parseExtraction(raw: string, sourceText: string): ExtractedDecis
     if (d.confidence < MIN_EXTRACTION_CONFIDENCE) continue;
     if (!excerptInSource(d.excerpt, sourceText)) continue;
     result.push({
-      title: d.title.slice(0, 80),
+      title: clipTitle(d.title),
       statement: d.statement,
       rationale: d.rationale ?? null,
       excerpt: d.excerpt,

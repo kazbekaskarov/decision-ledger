@@ -1,3 +1,4 @@
+import { clipTitle } from '../text';
 import { excerptsOverlap } from '../dedupe';
 import { buildConflictPrompt, parseConflictVerdicts, type Verdict } from '../conflict';
 import { canCallLlm, recordLlmCall } from '../guard';
@@ -73,9 +74,7 @@ export async function checkSource(doc: SourceDoc, deps: Deps, postComment?: Post
   for (const verdict of verdicts) {
     const decision = byId.get(verdict.decisionId)!;
     if (verdict.kind === 'conflict') {
-      const open = await deps.conflicts.listForTarget(targetType, targetId, 'open');
-      if (open.some((c) => c.decisionId === decision.id)) continue;
-      await deps.conflicts.insert({
+      const saved = await deps.conflicts.insertIfNoOpen({
         decisionId: decision.id,
         targetType,
         targetId,
@@ -85,6 +84,7 @@ export async function checkSource(doc: SourceDoc, deps: Deps, postComment?: Post
         status: 'open',
         resolvedBy: null,
       });
+      if (!saved) continue;
       conflicts++;
       if (settings.autoComment && postComment && targetType === 'jira_issue') {
         await postComment(targetId, conflictCommentAdf(decision, verdict));
@@ -100,7 +100,7 @@ export async function checkSource(doc: SourceDoc, deps: Deps, postComment?: Post
         continue;
       }
       await deps.decisions.insert({
-        title: `Revised: ${decision.title}`.slice(0, 80),
+        title: clipTitle(`Revised: ${decision.title}`),
         statement: verdict.explanation,
         rationale: null,
         status: 'candidate',

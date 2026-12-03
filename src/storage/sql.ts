@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { sql } from '@forge/sql';
+import { sql, type UpdateQueryResponse } from '@forge/sql';
 import {
   DEFAULT_SETTINGS,
   type ConflictRepo,
@@ -16,6 +16,7 @@ import {
   CONFLICT_COLUMNS,
   DECISION_COLUMNS,
   buildDecisionWhere,
+  conflictOpenKey,
   conflictToRow,
   decisionToRow,
   rowToConflict,
@@ -28,6 +29,13 @@ async function query<T>(statement: string, params: unknown[] = []): Promise<T[]>
   await runMigrations();
   const result = await sql.prepare<T>(statement).bindParams(...params).execute();
   return (result.rows as T[]) ?? [];
+}
+
+/** Runs an INSERT/UPDATE/DELETE and returns how many rows it changed. */
+async function mutate(statement: string, params: unknown[]): Promise<number> {
+  await runMigrations();
+  const result = await sql.prepare<UpdateQueryResponse>(statement).bindParams(...params).execute();
+  return result.rows?.affectedRows ?? 0;
 }
 
 const placeholders = (n: number) => Array.from({ length: n }, () => '?').join(', ');
@@ -93,15 +101,25 @@ function sqlConflicts(): ConflictRepo {
       );
       return saved;
     },
+    async insertIfNoOpen(c) {
+      const saved: Conflict = { ...c, status: 'open', id: randomUUID(), createdAt: new Date().toISOString() };
+      const row = conflictToRow(saved);
+      const inserted = await mutate(
+        `INSERT IGNORE INTO conflicts (${CONFLICT_COLUMNS.join(', ')}) VALUES (${placeholders(CONFLICT_COLUMNS.length)})`,
+        CONFLICT_COLUMNS.map((col) => row[col]),
+      );
+      return inserted > 0 ? saved : null;
+    },
     get,
     async update(id, patch) {
       const current = await get(id);
       if (!current) throw new Error(`Conflict ${id} not found`);
       const next: Conflict = { ...current, ...patch, id: current.id, createdAt: current.createdAt };
-      await query('UPDATE conflicts SET status = ?, resolved_by = ?, explanation = ? WHERE id = ?', [
+      await query('UPDATE conflicts SET status = ?, resolved_by = ?, explanation = ?, open_key = ? WHERE id = ?', [
         next.status,
         next.resolvedBy,
         next.explanation,
+        conflictOpenKey(next),
         id,
       ]);
       return next;
@@ -144,6 +162,20 @@ function sqlSources(): SourceRepo {
         'INSERT INTO processed_sources (source_type, source_id, hash) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE hash = VALUES(hash)',
         [type, id, hash],
       );
+    },
+    async claimHash(type, id, hash) {
+      // Each statement is atomic per row, so of two concurrent claims for the same hash only one changes a row.
+      const updated = await mutate(
+        'UPDATE processed_sources SET hash = ? WHERE source_type = ? AND source_id = ? AND hash <> ?',
+        [hash, type, id, hash],
+      );
+      if (updated > 0) return true;
+      const inserted = await mutate('INSERT IGNORE INTO processed_sources (source_type, source_id, hash) VALUES (?, ?, ?)', [
+        type,
+        id,
+        hash,
+      ]);
+      return inserted > 0;
     },
   };
 }

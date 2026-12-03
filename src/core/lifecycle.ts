@@ -1,3 +1,4 @@
+import { clipTitle } from './text';
 import type { Deps } from './ports';
 import type { Conflict, Decision, NewDecision } from './types';
 
@@ -70,7 +71,7 @@ export async function editDecision(
 ): Promise<Decision> {
   await load(id, deps);
   const allowed: Partial<NewDecision> = {};
-  if (patch.title !== undefined) allowed.title = patch.title.slice(0, 80);
+  if (patch.title !== undefined) allowed.title = clipTitle(patch.title);
   if (patch.statement !== undefined) allowed.statement = patch.statement;
   if (patch.rationale !== undefined) allowed.rationale = patch.rationale;
   if (patch.tags !== undefined) allowed.tags = patch.tags.slice(0, 5);
@@ -88,7 +89,7 @@ export async function supersedeDecision(
     throw new InvalidTransition(`Only active decisions can be superseded (decision is ${old.status})`);
   }
   const candidate = await deps.decisions.insert({
-    title: statement.slice(0, 80),
+    title: clipTitle(statement),
     statement,
     rationale: null,
     status: 'candidate',
@@ -120,7 +121,7 @@ export async function acceptConflictAsChange(id: string, accountId: string, deps
   const old = await load(conflict.decisionId, deps);
   await deps.conflicts.update(id, { status: 'accepted_as_change', resolvedBy: accountId });
   return deps.decisions.insert({
-    title: `Revised: ${old.title}`.slice(0, 80),
+    title: clipTitle(`Revised: ${old.title}`),
     statement: conflict.targetExcerpt,
     rationale: conflict.explanation,
     status: 'candidate',

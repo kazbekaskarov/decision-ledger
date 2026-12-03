@@ -51,6 +51,14 @@ function memoryConflicts(): ConflictRepo {
       rows.set(saved.id, saved);
       return saved;
     },
+    async insertIfNoOpen(c) {
+      // No await between the check and the write, so concurrent callers cannot both insert.
+      const twin = all().some((o) => o.status === 'open' && o.decisionId === c.decisionId && o.targetType === c.targetType && o.targetId === c.targetId);
+      if (twin) return null;
+      const saved: Conflict = { ...c, status: 'open', id: randomUUID(), createdAt: new Date().toISOString() };
+      rows.set(saved.id, saved);
+      return saved;
+    },
     async get(id) {
       return rows.get(id) ?? null;
     },
@@ -83,6 +91,12 @@ function memorySources(): SourceRepo {
     },
     async setHash(type, id, hash) {
       hashes.set(`${type}:${id}`, hash);
+    },
+    async claimHash(type, id, hash) {
+      const key = `${type}:${id}`;
+      if (hashes.get(key) === hash) return false;
+      hashes.set(key, hash);
+      return true;
     },
   };
 }

@@ -100,12 +100,18 @@ export interface ConflictRow {
   status: string;
   created_at: string;
   resolved_by: string | null;
+  /** decision|targetType|targetId while open, else null; a unique index on it refuses a second open twin. */
+  open_key: string | null;
 }
 
 export const CONFLICT_COLUMNS: Array<keyof ConflictRow> = [
   'id', 'decision_id', 'target_type', 'target_id', 'target_url', 'explanation', 'target_excerpt', 'status',
-  'created_at', 'resolved_by',
+  'created_at', 'resolved_by', 'open_key',
 ];
+
+export function conflictOpenKey(c: Pick<Conflict, 'decisionId' | 'targetType' | 'targetId' | 'status'>): string | null {
+  return c.status === 'open' ? `${c.decisionId}|${c.targetType}|${c.targetId}` : null;
+}
 
 export function conflictToRow(c: Conflict): ConflictRow {
   return {
@@ -119,6 +125,7 @@ export function conflictToRow(c: Conflict): ConflictRow {
     status: c.status,
     created_at: c.createdAt,
     resolved_by: c.resolvedBy,
+    open_key: conflictOpenKey(c),
   };
 }
 

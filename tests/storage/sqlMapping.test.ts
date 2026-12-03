@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDecisionWhere, decisionToRow, rowToDecision } from '../../src/storage/sqlMapping';
+import { buildDecisionWhere, conflictToRow, decisionToRow, rowToConflict, rowToDecision } from '../../src/storage/sqlMapping';
 import { makeDecision } from '../helpers';
 
 describe('decision row mapping', () => {
@@ -51,5 +51,21 @@ describe('buildDecisionWhere with linked spaces', () => {
 
   it('falls back to the project alone when no spaces are linked', () => {
     expect(buildDecisionWhere({ projectKey: 'PAY', linkedSpaceKeys: [] }).clause).toBe('WHERE scope_project_key = ?');
+  });
+});
+
+describe('conflict open key', () => {
+  const base = {
+    id: 'c1', decisionId: 'd1', targetType: 'jira_issue' as const, targetId: 'PLAT-7', targetUrl: 'https://x',
+    explanation: 'x', targetExcerpt: 'y', createdAt: '2026-12-03T00:00:00Z', resolvedBy: null,
+  };
+
+  it('identifies an open conflict by decision and target so the database can refuse a twin', () => {
+    expect(conflictToRow({ ...base, status: 'open' }).open_key).toBe('d1|jira_issue|PLAT-7');
+  });
+
+  it('is empty once the conflict is no longer open, so a later conflict can be opened again', () => {
+    expect(conflictToRow({ ...base, status: 'dismissed' }).open_key).toBeNull();
+    expect(rowToConflict(conflictToRow({ ...base, status: 'open' }))).toEqual({ ...base, status: 'open' });
   });
 });

@@ -1,3 +1,4 @@
+import { clipTitle } from '../text';
 import { MAX_SCAN_DOCS } from '../../config';
 import { extractNativeDecisions } from '../adf';
 import { findDuplicate } from '../dedupe';
@@ -44,8 +45,22 @@ export async function processSource(doc: SourceDoc, deps: Deps): Promise<Process
   if (!doc.text.trim()) return { status: 'empty', created: 0 };
 
   const hash = contentHash(doc.text);
-  if ((await deps.sources.getHash(doc.type, doc.id)) === hash) return { status: 'unchanged', created: 0 };
+  // Claim before the LLM work so that concurrent events for the same content run it once.
+  if (!(await deps.sources.claimHash(doc.type, doc.id, hash))) return { status: 'unchanged', created: 0 };
+  try {
+    const result = await extractClaimed(doc, deps);
+    if (result.status === 'deferred') await deps.sources.setHash(doc.type, doc.id, UNCLAIMED);
+    return result;
+  } catch (error) {
+    await deps.sources.setHash(doc.type, doc.id, UNCLAIMED);
+    throw error;
+  }
+}
 
+/** Stored instead of a content hash to let the next event or scan process the document again. */
+const UNCLAIMED = '';
+
+async function extractClaimed(doc: SourceDoc, deps: Deps): Promise<ProcessResult> {
   let created = 0;
   const now = deps.now().toISOString();
 
@@ -53,7 +68,7 @@ export async function processSource(doc: SourceDoc, deps: Deps): Promise<Process
     const inserted = await insertUnlessDuplicate(
       {
         ...baseDecision(doc),
-        title: native.statement.slice(0, 80),
+        title: clipTitle(native.statement),
         statement: native.statement,
         rationale: null,
         status: 'active',
@@ -92,7 +107,6 @@ export async function processSource(doc: SourceDoc, deps: Deps): Promise<Process
     if (inserted) created++;
   }
 
-  await deps.sources.setHash(doc.type, doc.id, hash);
   return { status: 'processed', created };
 }
 

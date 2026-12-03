@@ -26,3 +26,15 @@ export function tokenize(text: string): Set<string> {
   const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   return new Set(words.filter((w) => w.length >= 3 && !STOPWORDS.has(w)));
 }
+
+export const MAX_TITLE_CHARS = 80;
+
+/** Trims a title to `max` characters, cutting at the last word boundary and ending with "…" when shortened. */
+export function clipTitle(text: string, max: number = MAX_TITLE_CHARS): string {
+  const clean = text.trim().replace(/\s+/g, ' ');
+  if (clean.length <= max) return clean;
+  const hard = clean.slice(0, max - 1);
+  const space = hard.lastIndexOf(' ');
+  const cut = space > max / 2 ? hard.slice(0, space) : hard;
+  return `${cut.replace(/[\s,.;:–—-]+$/, '')}…`;
+}
