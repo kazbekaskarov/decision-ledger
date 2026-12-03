@@ -47,6 +47,15 @@ modules:
         - check-text-for-conflicts
         - list-open-conflicts
         - propose-decision
+  rovo:mcp:
+    - key: decision-ledger-mcp
+      name: Decision Ledger
+      tools:
+        - search-decisions
+        - get-decision
+        - check-text-for-conflicts
+        - list-open-conflicts
+        - propose-decision
   action:
     - key: search-decisions
       name: Search decisions
