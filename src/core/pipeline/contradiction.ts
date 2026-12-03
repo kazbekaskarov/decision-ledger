@@ -74,6 +74,9 @@ export async function checkSource(doc: SourceDoc, deps: Deps, postComment?: Post
   for (const verdict of verdicts) {
     const decision = byId.get(verdict.decisionId)!;
     if (verdict.kind === 'conflict') {
+      // Rows opened before the open_key migration have no key, so the index alone does not cover them.
+      const open = await deps.conflicts.listForTarget(targetType, targetId, 'open');
+      if (open.some((c) => c.decisionId === decision.id)) continue;
       const saved = await deps.conflicts.insertIfNoOpen({
         decisionId: decision.id,
         targetType,
