@@ -1,5 +1,5 @@
 import api, { route } from '@forge/api';
-import { DEMO_ISSUES, DEMO_PAGES, DEMO_REVERSAL_PAGE, textToAdf, type DemoPage } from './demoContent';
+import { DEMO_ISSUES, DEMO_PAGES, DEMO_REVERSAL_PAGE, projectOptions, textToAdf, type DemoPage, type PickerOption } from './demoContent';
 import { readJson } from './site';
 
 export interface SeedResult {
@@ -35,11 +35,22 @@ async function postPage(spaceId: string, title: string, page: DemoPage): Promise
   })) as unknown as Response;
 }
 
-/** Creates a page as the admin; a title clash (demo loaded twice) gets a dated suffix instead of failing. */
+async function existingPageId(spaceId: string, title: string): Promise<string | null> {
+  const pages = await readJson<{ results?: Array<{ id: string }> }>(
+    await api.asUser().requestConfluence(route`/wiki/api/v2/spaces/${spaceId}/pages?title=${title}&limit=1`),
+  );
+  return pages.results?.[0]?.id ?? null;
+}
+
+/**
+ * Creates a page as the admin. When the demo was already loaded into this space, the page with the same title
+ * is reused, so loading the demo for a second project adds issues without duplicating pages and decisions.
+ */
 async function createPage(spaceId: string, page: DemoPage): Promise<string> {
-  let response = await postPage(spaceId, page.title, page);
+  const response = await postPage(spaceId, page.title, page);
   if (response.status === HTTP_BAD_REQUEST) {
-    response = await postPage(spaceId, `${page.title} (demo ${new Date().toISOString().slice(0, 16)})`, page);
+    const existing = await existingPageId(spaceId, page.title);
+    if (existing) return existing;
   }
   return (await readJson<{ id: string }>(response)).id;
 }
@@ -100,15 +111,10 @@ export async function seedDemo(projectKey: string, spaceKey: string, afterAdr: A
   return { pageIds, issueKeys };
 }
 
-export interface PickerOption {
-  label: string;
-  value: string;
-}
-
 /** Projects and global spaces the admin can see, for the demo/scan pickers. */
 export async function listPickerOptions(): Promise<{ projects: PickerOption[]; spaces: PickerOption[] }> {
   const [projects, spaces] = await Promise.all([
-    readJson<{ values?: Array<{ key: string; name: string }> }>(
+    readJson<{ values?: Array<{ key: string; name: string; projectTypeKey?: string }> }>(
       await api.asUser().requestJira(route`/rest/api/3/project/search?maxResults=50&orderBy=name`),
     ),
     readJson<{ results?: Array<{ key: string; name: string }> }>(
@@ -116,7 +122,7 @@ export async function listPickerOptions(): Promise<{ projects: PickerOption[]; s
     ),
   ]);
   return {
-    projects: (projects.values ?? []).map((p) => ({ label: `${p.name} (${p.key})`, value: p.key })),
+    projects: projectOptions(projects.values ?? []),
     spaces: (spaces.results ?? []).map((s) => ({ label: `${s.name} (${s.key})`, value: s.key })),
   };
 }

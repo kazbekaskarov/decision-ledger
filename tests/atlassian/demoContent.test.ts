@@ -34,3 +34,19 @@ describe('demo content', () => {
     expect(extractNativeDecisions(adr.adf).some((d) => /safari/i.test(d.statement))).toBe(true);
   });
 });
+
+describe('projectOptions', () => {
+  it('lists projects as picker options, leaving out Product Discovery projects where the issue panel is not shown', async () => {
+    const { projectOptions } = await import('../../src/atlassian/demoContent');
+    expect(
+      projectOptions([
+        { key: 'PLAT', name: 'Platform Development', projectTypeKey: 'software' },
+        { key: 'CX', name: 'Core Experience', projectTypeKey: 'product_discovery' },
+        { key: 'HR', name: 'Human Resources', projectTypeKey: 'business' },
+      ]),
+    ).toEqual([
+      { label: 'Platform Development (PLAT)', value: 'PLAT' },
+      { label: 'Human Resources (HR)', value: 'HR' },
+    ]);
+  });
+});

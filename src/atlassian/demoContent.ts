@@ -121,3 +121,15 @@ export const DEMO_ISSUES: DemoIssue[] = [
     comments: ['Decision: rate limits are enforced only at the gateway, per API key, with a default of 100 requests per second.'],
   },
 ];
+
+export interface PickerOption {
+  label: string;
+  value: string;
+}
+
+/** Jira projects for the admin pickers. Product Discovery projects are left out: they do not show issue panels. */
+export function projectOptions(projects: Array<{ key: string; name: string; projectTypeKey?: string }>): PickerOption[] {
+  return projects
+    .filter((p) => p.projectTypeKey !== 'product_discovery')
+    .map((p) => ({ label: `${p.name} (${p.key})`, value: p.key }));
+}

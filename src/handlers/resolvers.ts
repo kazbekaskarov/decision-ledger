@@ -24,7 +24,7 @@ const visible = createVisibilityFilter(createAsUserChecker());
 
 interface ResolverRequest {
   payload: Record<string, unknown>;
-  context: { accountId?: string; moduleKey?: string; extension?: Record<string, any> };
+  context: { accountId?: string; cloudId?: string; moduleKey?: string; extension?: Record<string, any> };
 }
 
 function accountOf(req: ResolverRequest): string {
@@ -42,12 +42,12 @@ const resolver = new Resolver();
 
 resolver.define('getIssuePanel', async (req: ResolverRequest) => {
   const issueKey = str(req.context.extension?.issue?.key ?? req.payload.issueKey, 'issueKey');
-  return getPanelData('jira_issue', issueKey, accountOf(req), await buildDeps(), visible);
+  return getPanelData('jira_issue', issueKey, accountOf(req), await buildDeps({ cloudId: req.context.cloudId }), visible);
 });
 
 resolver.define('getPagePanel', async (req: ResolverRequest) => {
   const pageId = str(String(req.context.extension?.content?.id ?? req.payload.pageId ?? ''), 'pageId');
-  return getPanelData('confluence_page', pageId, accountOf(req), await buildDeps(), visible);
+  return getPanelData('confluence_page', pageId, accountOf(req), await buildDeps({ cloudId: req.context.cloudId }), visible);
 });
 
 resolver.define('listDecisions', async (req: ResolverRequest) => {
