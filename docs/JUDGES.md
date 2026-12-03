@@ -43,7 +43,7 @@ The demo data covers a Payments Platform team:
 
 ## 3. Review the ledger
 
-Open your Jira project and click **Decision Ledger** in the project sidebar.
+Open your Jira project and click the **Decision Ledger** tab next to Summary, List and Board.
 
 - The active decisions carry links back to the ADR page.
 - Candidates wait for a person. Find **"We will not adopt GraphQL…"**, open it and click **Confirm decision**.
