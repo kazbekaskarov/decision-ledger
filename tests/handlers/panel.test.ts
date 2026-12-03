@@ -67,6 +67,48 @@ describe('getPanelData', () => {
   });
 });
 
+describe('getPanelData for a Confluence page', () => {
+  it('returns only conflicts targeting that page, not a Jira issue with the same id', async () => {
+    const deps = createMemoryDeps();
+    const decision = await add(deps, { status: 'active', sourceId: 'ACME-1' });
+    await deps.conflicts.insert({
+      decisionId: decision.id, targetType: 'confluence_page', targetId: '42', targetUrl: 'https://x/wiki/42',
+      explanation: 'Page contradicts', targetExcerpt: 'x', status: 'open', resolvedBy: null,
+    });
+    await conflictOn(deps, decision.id, '42');
+    const data = await getPanelData('confluence_page', '42', 'user-1', deps, allowAll);
+    expect(data.conflicts.map((c) => c.targetType)).toEqual(['confluence_page']);
+  });
+
+  it('lists active decisions recorded in the page', async () => {
+    const deps = createMemoryDeps();
+    await add(deps, { status: 'active', sourceId: '42', title: 'Use Postgres' });
+    await add(deps, { status: 'active', sourceId: '43', title: 'Elsewhere' });
+    await add(deps, { status: 'rejected', sourceId: '42', title: 'Rejected' });
+    const data = await getPanelData('confluence_page', '42', 'user-1', deps, allowAll);
+    expect(data.recorded.map((d) => d.title)).toEqual(['Use Postgres']);
+  });
+
+  it('names the decision a superseding candidate would replace', async () => {
+    const deps = createMemoryDeps();
+    const old = await add(deps, { status: 'active', sourceId: '40', title: 'No Safari' });
+    await add(deps, { status: 'candidate', sourceId: '42', title: 'Support Safari 17', supersedes: old.id });
+    await add(deps, { status: 'candidate', sourceId: '42', title: 'Plain candidate', supersedes: null });
+    const data = await getPanelData('confluence_page', '42', 'user-1', deps, allowAll);
+    const byTitle = Object.fromEntries(data.candidates.map((c) => [c.title, c.replacesTitle]));
+    expect(byTitle).toEqual({ 'Support Safari 17': 'No Safari', 'Plain candidate': null });
+  });
+
+  it("hides the replaced decision's title when its source is not visible to the caller", async () => {
+    const deps = createMemoryDeps();
+    const old = await add(deps, { status: 'active', sourceId: 'secret', title: 'Secret decision' });
+    await add(deps, { status: 'candidate', sourceId: '42', title: 'New', supersedes: old.id });
+    const denySecret: VisibilityFilter = async (_a, ds) => ds.filter((d) => d.sourceId !== 'secret');
+    const data = await getPanelData('confluence_page', '42', 'user-1', deps, denySecret);
+    expect(data.candidates[0].replacesTitle).toBeNull();
+  });
+});
+
 describe('listDecisionsPage', () => {
   it('pages visible decisions and reports the filtered total', async () => {
     const deps = createMemoryDeps();

@@ -1,3 +1,4 @@
+import { excerptsOverlap } from '../dedupe';
 import { buildConflictPrompt, parseConflictVerdicts, type Verdict } from '../conflict';
 import { canCallLlm, recordLlmCall } from '../guard';
 import type { Deps } from '../ports';
@@ -91,6 +92,13 @@ export async function checkSource(doc: SourceDoc, deps: Deps, postComment?: Post
     } else {
       const existing = await deps.decisions.list({ status: ['candidate'], sourceId: doc.id });
       if (existing.some((d) => d.supersedes === decision.id)) continue;
+      const sameQuote = existing.find((d) => d.supersedes === null && excerptsOverlap(d.sourceExcerpt, verdict.targetExcerpt));
+      if (sameQuote) {
+        // Extraction already found this decision here; mark it as the replacement rather than adding a twin.
+        await deps.decisions.update(sameQuote.id, { supersedes: decision.id });
+        supersedeCandidates++;
+        continue;
+      }
       await deps.decisions.insert({
         title: `Revised: ${decision.title}`.slice(0, 80),
         statement: verdict.explanation,

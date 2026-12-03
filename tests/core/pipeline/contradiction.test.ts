@@ -69,6 +69,30 @@ describe('checkSource', () => {
     expect(candidate.sourceExcerpt).toBe('Add GraphQL endpoint for reports');
   });
 
+  it('marks an existing candidate from the same source as the replacement instead of adding a duplicate', async () => {
+    let decisionId = '';
+    const deps = createMemoryDeps({ llm: verdictLlm('reversal', () => decisionId) });
+    decisionId = (await seedGraphqlDecision(deps)).id;
+    const { id: _i, createdAt: _c, ...base } = makeDecision({
+      status: 'candidate',
+      sourceId: 'ACME-7',
+      title: 'Add GraphQL for reports',
+      statement: 'We will add a GraphQL endpoint for reports.',
+      sourceExcerpt: 'Add GraphQL endpoint for reports so the dashboard',
+      supersedes: null,
+    });
+    const extracted = await deps.decisions.insert(base as NewDecision);
+
+    const result = await checkSource(makeDoc({ id: 'ACME-7', text: ISSUE_TEXT }), deps);
+
+    expect(result).toEqual({ conflicts: 0, supersedeCandidates: 1 });
+    const candidates = await deps.decisions.list({ status: ['candidate'], sourceId: 'ACME-7' });
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0].id).toBe(extracted.id);
+    expect(candidates[0].supersedes).toBe(decisionId);
+    expect(candidates[0].statement).toBe('We will add a GraphQL endpoint for reports.');
+  });
+
   it('skips the LLM when no active decision is relevant', async () => {
     const llm = new FakeLlm();
     const deps = createMemoryDeps({ llm });

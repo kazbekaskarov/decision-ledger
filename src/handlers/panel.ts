@@ -7,9 +7,20 @@ export interface PanelConflict extends Conflict {
   people: Person[];
 }
 
+export interface PanelCandidate extends Decision {
+  /** Title of the active decision this candidate would replace when confirmed, if any. */
+  replacesTitle: string | null;
+}
+
 export interface PanelData {
   conflicts: PanelConflict[];
-  candidates: Decision[];
+  candidates: PanelCandidate[];
+  /** Active decisions whose source is this issue/page (or one of its comments). */
+  recorded: Decision[];
+}
+
+function fromTarget(d: Decision, targetId: string): boolean {
+  return d.sourceId === targetId || d.sourceId.startsWith(`${targetId}#`);
 }
 
 async function people(conflict: Conflict, decision: Decision, deps: Deps): Promise<Person[]> {
@@ -39,10 +50,15 @@ export async function getPanelData(
     conflicts.push({ ...conflict, decision, people: await people(conflict, decision, deps) });
   }
 
-  const candidates = (await deps.decisions.list({ status: ['candidate'] })).filter(
-    (d) => d.sourceId === targetId || d.sourceId.startsWith(`${targetId}#`),
-  );
-  return { conflicts, candidates: await visible(accountId, candidates) };
+  const own = (await deps.decisions.list({ status: ['candidate', 'active'] })).filter((d) => fromTarget(d, targetId));
+  const candidates: PanelCandidate[] = [];
+  for (const d of await visible(accountId, own.filter((x) => x.status === 'candidate'))) {
+    const replaced = d.supersedes ? await deps.decisions.get(d.supersedes) : null;
+    const canSee = replaced ? (await visible(accountId, [replaced])).length > 0 : false;
+    candidates.push({ ...d, replacesTitle: canSee && replaced ? replaced.title : null });
+  }
+  const recorded = await visible(accountId, own.filter((x) => x.status === 'active'));
+  return { conflicts, candidates, recorded };
 }
 
 export async function listDecisionsPage(
