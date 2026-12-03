@@ -41,6 +41,16 @@ describe('searchDecisions', () => {
     expect(out.decisions.every((d: { status: string }) => d.status === 'superseded')).toBe(true);
   });
 
+  it('without a status also finds candidates and superseded decisions, active first, never rejected', async () => {
+    const deps = createMemoryDeps();
+    await add(deps, { title: 'GraphQL candidate', statement: 'Drop GraphQL', status: 'candidate', sourceId: 'p1' });
+    await add(deps, { title: 'GraphQL rejected', statement: 'GraphQL', status: 'rejected', sourceId: 'p2' });
+    await add(deps, { title: 'GraphQL active', statement: 'No GraphQL', status: 'active', sourceId: 'p3' });
+    await add(deps, { title: 'GraphQL old', statement: 'GraphQL', status: 'superseded', sourceId: 'p4' });
+    const out = JSON.parse(await searchDecisions({ query: 'drop graphql' }, 'u1', deps, hideSecret));
+    expect(out.decisions.map((d: { title: string }) => d.title)).toEqual(['GraphQL active', 'GraphQL candidate', 'GraphQL old']);
+  });
+
   it('rejects an empty query', async () => {
     await expect(searchDecisions({ query: ' ' }, 'u1', createMemoryDeps(), hideSecret)).rejects.toThrow('query');
   });

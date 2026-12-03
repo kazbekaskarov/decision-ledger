@@ -63,7 +63,7 @@ modules:
           title: Status
           type: string
           required: false
-          description: "Optional: active (default), candidate, superseded or rejected."
+          description: "Optional: active, candidate, superseded or rejected. Omit to search active, candidate and superseded."
     - key: get-decision
       name: Get decision
       function: rovo-get-decision

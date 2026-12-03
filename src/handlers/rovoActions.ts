@@ -40,8 +40,12 @@ function cite(d: Decision) {
   };
 }
 
+/** Default search statuses, in the order results are shown: what holds now, then what awaits review, then history. */
+const SEARCH_STATUS_ORDER: readonly DecisionStatus[] = ['active', 'candidate', 'superseded'];
+
 function rankByQuery(query: string, decisions: Decision[]): Decision[] {
   const queryTokens = tokenize(query);
+  const statusRank = (d: Decision) => SEARCH_STATUS_ORDER.indexOf(d.status);
   return decisions
     .map((d) => {
       let score = 0;
@@ -49,14 +53,14 @@ function rankByQuery(query: string, decisions: Decision[]): Decision[] {
       return { d, score };
     })
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => statusRank(a.d) - statusRank(b.d) || b.score - a.score)
     .map((x) => x.d);
 }
 
 export async function searchDecisions(payload: ActionPayload, accountId: string, deps: Deps, visible: VisibilityFilter): Promise<string> {
   const query = requiredString(payload.query, 'query', 500);
-  const status = STATUSES.find((s) => s === optionalString(payload.status)?.toLowerCase()) ?? 'active';
-  const pool = await deps.decisions.list({ status: [status], limit: SEARCH_POOL });
+  const requested = STATUSES.find((s) => s === optionalString(payload.status)?.toLowerCase());
+  const pool = await deps.decisions.list({ status: requested ? [requested] : [...SEARCH_STATUS_ORDER], limit: SEARCH_POOL });
   const ranked = rankByQuery(query, pool);
   const shown: Decision[] = [];
   for (const d of ranked) {
