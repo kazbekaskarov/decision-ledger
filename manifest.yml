@@ -31,6 +31,93 @@ modules:
       tooltip: Decisions recorded in this page and conflicts with earlier decisions
       dynamicProperties:
         function: byline-properties
+  rovo:agent:
+    - key: decision-keeper
+      name: Decision Keeper
+      description: Answers why your team decided something, with source links, and checks plans against past decisions.
+      prompt: resource:rovo-prompt;prompt.md
+      conversationStarters:
+        - Why did we drop GraphQL?
+        - What have we decided about databases?
+        - Does this plan contradict any decision?
+        - Which open work contradicts our decisions?
+      actions:
+        - search-decisions
+        - get-decision
+        - check-text-for-conflicts
+        - list-open-conflicts
+        - propose-decision
+  action:
+    - key: search-decisions
+      name: Search decisions
+      function: rovo-search-decisions
+      actionVerb: GET
+      description: Finds recorded team decisions matching a question or keywords. Returns up to 10 with source link and quote.
+      inputs:
+        query:
+          title: Query
+          type: string
+          required: true
+          description: The question or keywords, for example "GraphQL" or "why not MongoDB".
+        status:
+          title: Status
+          type: string
+          required: false
+          description: "Optional: active (default), candidate, superseded or rejected."
+    - key: get-decision
+      name: Get decision
+      function: rovo-get-decision
+      actionVerb: GET
+      description: Gets one decision by id, with the decision it replaced and the one that replaced it.
+      inputs:
+        id:
+          title: Decision id
+          type: string
+          required: true
+          description: The id returned by search-decisions.
+    - key: check-text-for-conflicts
+      name: Check text for conflicts
+      function: rovo-check-text
+      actionVerb: GET
+      description: Checks a plan, ticket text or proposal against the team's active decisions and returns contradictions.
+      inputs:
+        text:
+          title: Text
+          type: string
+          required: true
+          description: The text to check, as the user wrote it.
+    - key: list-open-conflicts
+      name: List open conflicts
+      function: rovo-list-conflicts
+      actionVerb: GET
+      description: Lists Jira issues that currently contradict an active decision.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: "Optional Jira project key, for example PAY."
+    - key: propose-decision
+      name: Propose decision
+      function: rovo-propose-decision
+      actionVerb: CREATE
+      description: Records a decision the user states as a candidate for the team to confirm.
+      inputs:
+        statement:
+          title: Statement
+          type: string
+          required: true
+          description: The decision in one sentence.
+        rationale:
+          title: Rationale
+          type: string
+          required: false
+          description: Why it was decided.
+        sourceUrl:
+          title: Source link
+          type: string
+          required: true
+          description: Link to where the decision was made (page, issue or meeting notes).
   trigger:
     - key: jira-issue-events
       function: on-jira-issue
@@ -66,6 +153,16 @@ modules:
     - key: scan-consumer-fn
       handler: index.scanConsumer
       timeoutSeconds: 900
+    - key: rovo-search-decisions
+      handler: index.searchDecisionsAction
+    - key: rovo-get-decision
+      handler: index.getDecisionAction
+    - key: rovo-check-text
+      handler: index.checkTextForConflictsAction
+    - key: rovo-list-conflicts
+      handler: index.listOpenConflictsAction
+    - key: rovo-propose-decision
+      handler: index.proposeDecisionAction
 resources:
   - key: issue-panel
     path: src/frontend/issuePanel.tsx
@@ -75,6 +172,8 @@ resources:
     path: src/frontend/adminPage.tsx
   - key: confluence-byline
     path: src/frontend/confluenceByline.tsx
+  - key: rovo-prompt
+    path: src/rovo
 permissions:
   scopes:
     - read:jira-work
