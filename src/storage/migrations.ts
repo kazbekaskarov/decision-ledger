@@ -74,16 +74,39 @@ export const MIGRATIONS: Array<[name: string, statement: string]> = [
   ['v012_uq_conflicts_open_key', 'CREATE UNIQUE INDEX uq_conflicts_open_key ON conflicts (open_key)'],
 ];
 
+const MIGRATION_ATTEMPTS = 4;
+const MIGRATION_RETRY_MS = 1500;
+
+/**
+ * Runs `run` up to `attempts` times, waiting `delayMs` between tries. Right after install several
+ * invocations migrate at once; the losers fail on a step another one just applied, and a retry skips
+ * the steps that are already recorded.
+ */
+export async function retryConcurrent(run: () => Promise<void>, attempts: number, delayMs: number): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt >= attempts) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
 let migrated: Promise<void> | null = null;
 
 /** Applies pending migrations once per function instance. */
 export function runMigrations(): Promise<void> {
   if (!migrated) {
-    migrated = (async () => {
-      let runner = migrationRunner;
-      for (const [name, statement] of MIGRATIONS) runner = runner.enqueue(name, statement);
-      await runner.run();
-    })().catch((error: unknown) => {
+    migrated = retryConcurrent(
+      async () => {
+        let runner = migrationRunner;
+        for (const [name, statement] of MIGRATIONS) runner = runner.enqueue(name, statement);
+        await runner.run();
+      },
+      MIGRATION_ATTEMPTS,
+      MIGRATION_RETRY_MS,
+    ).catch((error: unknown) => {
       migrated = null;
       throw error;
     });
