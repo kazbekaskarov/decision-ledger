@@ -46,6 +46,7 @@ interface Decision {
   tags: string[];
   decidedBy: string | null;
   decidedAt: string | null;
+  supersedes: string | null;
 }
 
 interface Conflict {
@@ -159,6 +160,7 @@ const DetailModal = ({ id, onClose, onChanged }: { id: string; onClose: () => vo
   };
 
   const d = detail?.decision;
+  const replaces = d?.status === 'candidate' ? detail?.history.find((h) => h.id === d.supersedes) : undefined;
   return (
     <Modal onClose={onClose} width="large">
       <ModalHeader>
@@ -174,6 +176,11 @@ const DetailModal = ({ id, onClose, onChanged }: { id: string; onClose: () => vo
               <Text>Decided {day(d.decidedAt)}</Text>
               {d.decidedBy && <User accountId={d.decidedBy} />}
             </Inline>
+            {replaces && (
+              <SectionMessage appearance="information" title="Proposed change">
+                <Text>Confirming this replaces “{replaces.title}”, which becomes superseded.</Text>
+              </SectionMessage>
+            )}
             <Text>{d.statement}</Text>
             {d.rationale && <Text><Strong>Why:</Strong> {d.rationale}</Text>}
             <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
@@ -211,7 +218,7 @@ const DetailModal = ({ id, onClose, onChanged }: { id: string; onClose: () => vo
         <ButtonGroup>
           {d?.status === 'candidate' && (
             <Button appearance="primary" isDisabled={isSaving} onClick={() => act('confirmDecision')}>
-              Confirm decision
+              {replaces ? 'Confirm change' : 'Confirm decision'}
             </Button>
           )}
           {d?.status === 'candidate' && (
