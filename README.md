@@ -1,11 +1,13 @@
 # Decision Ledger
 
-A Forge app for Jira and Confluence that finds the decisions a team has already made, keeps them in
-one ledger with a link and a verbatim quote, and flags new work that contradicts them.
+A Forge app for Jira that finds the decisions a team has already made, keeps them in
+one ledger with a link and a verbatim quote, and flags new work that contradicts them. It is
+installed in Jira and reads the Confluence spaces linked to each project.
 
 - **Capture.** Confluence decision items become active decisions. The Forge LLM finds prose decisions
   in pages, issues and comments and stores them as candidates for a person to confirm.
-- **Check.** New and edited issues and pages are compared with active decisions. Conflicts show in the
+- **Check.** New and edited issues, and pages edited in linked spaces (checked every five minutes), are
+  compared with active decisions. Conflicts show in the
   Jira issue panel, with *People to loop in* from the Teamwork Graph. A page that reverses a decision
   becomes a proposed change that supersedes the old one when confirmed.
 - **Ask.** The Rovo agent *Decision Keeper* answers "why did we…?" with sources. The same five actions
@@ -19,8 +21,8 @@ Judges: see [docs/JUDGES.md](docs/JUDGES.md) for the 15-minute walk-through.
 src/core/        pure domain logic: extraction, conflict checks, lifecycle, prefilter, guards (no Forge imports)
 src/storage/     Forge SQL repositories + migrations; an in-memory twin used by tests
 src/atlassian/   Jira, Confluence and Teamwork Graph adapters, demo content
-src/handlers/    Forge entry points: triggers, queue consumer, UI resolvers, Rovo actions
-src/frontend/    UI Kit: issue panel, project page (ledger), admin page, Confluence byline
+src/handlers/    Forge entry points: triggers, scheduled space watch, queue consumer, UI resolvers, Rovo actions
+src/frontend/    UI Kit: issue panel, project page (ledger), admin page
 src/rovo/        Decision Keeper prompt
 ```
 
@@ -39,7 +41,6 @@ npx tsc --noEmit        # type check
 forge lint
 forge deploy -e development
 forge install -e development -s <your-site>.atlassian.net -p jira
-forge install -e development -s <your-site>.atlassian.net -p confluence
 ```
 
 The admin page (Jira settings → Apps → Decision Ledger) has **Load demo data** to seed a project and

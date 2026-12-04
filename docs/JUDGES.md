@@ -8,7 +8,8 @@ The whole walk-through takes about 15 minutes.
 
 ## What you need
 
-- An Atlassian Cloud site with **Jira and Confluence** where you are a site admin. A free developer
+- An Atlassian Cloud site with **Jira and Confluence** where you are a site admin. The app is
+  installed in Jira only and reads Confluence from there. A free developer
   site works: <https://go.atlassian.com/cloud-dev>.
 - **Rovo** turned on for that site (Atlassian Administration → Rovo), for step 6.
 - One **Jira software project** (Scrum or Kanban). Jira Product Discovery projects do not show issue
@@ -17,19 +18,19 @@ The whole walk-through takes about 15 minutes.
 
 ## 1. Install
 
-1. Open the [**installation link**](https://developer.atlassian.com/console/install/f4b4ad74-84a2-4360-b08f-dd0973bdf627?signature=AYABeKcCXqOMIeO%2F7Idtw9S3zZkAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucB5YaJfuJiEqN2ntYvB8I98QAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDEyNnnmo%2F9SKChxEbwIBEIA7I5rSUGw%2BcB0uGTBeDznahCAK3UKfnVH3sBHZQ%2BuM1tTMXoE4mN%2BQmi%2F6DBsQDy2xsJlB%2FTQ7BgId%2BRwAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFNWLLUs7Bn1V2OlsXx0zFFAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMEEKbySZwQ5ZahF9%2BAgEQgDsl3Lik%2BTzm7H8O0lEvE18w8FCu4UpHXhr%2F2sEOr5G6KVQO%2B%2F6roSJxBw3ha1HExyHV1E0FLBL0qDm0SQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAV1etWSO%2BtO1A82LtRcJb0oAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAysHWWkG7ZZPnR9u%2BoCARCAOxbbeDcEJlROsNjgNVfr2AZHyZM1x9yadUhHxOcaT6B05gYPebyPM%2BtcQeRbF6%2Btivz16MllejMCVW%2FrAgAAAAAMAAAQAAAAAAAAAAAAAAAAAIRv%2FPNS6fVSzFcJiKZMDSb%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADK3m2rGyDouoOefPiEcS6DqZ0XigNoazp%2F9IsOWBkW3u%2BNacLPwyqjtrnZfm9FCj%2F9R%2FX81R42fbs3Thku2elLXgmI%3D&product=confluence&product=jira).
-2. Click **Get app**, choose your site, keep both **Confluence** and **Jira** ticked, and click **Install**.
-   If one of them shows "Installation failed", click **Install** again; it retries only that one.
-3. Approve the requested permissions. The app reads issues, pages and comments, writes the demo
-   content in step 2, and uses the Forge LLM. The LLM runs inside Atlassian, so no content leaves
+1. Open the [**installation link**](https://developer.atlassian.com/console/install/f4b4ad74-84a2-4360-b08f-dd0973bdf627?signature=AYABeKcCXqOMIeO%2F7Idtw9S3zZkAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucB5YaJfuJiEqN2ntYvB8I98QAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDEyNnnmo%2F9SKChxEbwIBEIA7I5rSUGw%2BcB0uGTBeDznahCAK3UKfnVH3sBHZQ%2BuM1tTMXoE4mN%2BQmi%2F6DBsQDy2xsJlB%2FTQ7BgId%2BRwAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFNWLLUs7Bn1V2OlsXx0zFFAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMEEKbySZwQ5ZahF9%2BAgEQgDsl3Lik%2BTzm7H8O0lEvE18w8FCu4UpHXhr%2F2sEOr5G6KVQO%2B%2F6roSJxBw3ha1HExyHV1E0FLBL0qDm0SQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAV1etWSO%2BtO1A82LtRcJb0oAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAysHWWkG7ZZPnR9u%2BoCARCAOxbbeDcEJlROsNjgNVfr2AZHyZM1x9yadUhHxOcaT6B05gYPebyPM%2BtcQeRbF6%2Btivz16MllejMCVW%2FrAgAAAAAMAAAQAAAAAAAAAAAAAAAAAIRv%2FPNS6fVSzFcJiKZMDSb%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADK3m2rGyDouoOefPiEcS6DqZ0XigNoazp%2F9IsOWBkW3u%2BNacLPwyqjtrnZfm9FCj%2F9R%2FX81R42fbs3Thku2elLXgmI%3D&product=jira).
+2. Click **Get app**, choose your site, tick **Jira**, and click **Install**. If it shows
+   "Installation failed", click **Install** again.
+3. Approve the requested permissions. The app reads issues, comments and Confluence pages, writes the
+   demo content in step 2, and uses the Forge LLM. The LLM runs inside Atlassian, so no content leaves
    Atlassian's platform.
 
 ## 2. Load the demo data
 
 1. In Jira, open **Settings (⚙) → Apps → Decision Ledger**. This is the admin page.
 2. Under **Scan existing content**, pick your Jira project and your Confluence space.
-3. Click **Load demo data**. This creates 4 Confluence pages and 6 Jira issues and scans them. When the
-   scan result appears, wait about a minute more for the per-issue checks.
+3. Click **Load demo data**. This creates 4 Confluence pages and 6 Jira issues, links the space to the
+   project, and scans them. When the scan result appears, wait about a minute more for the checks.
 
 The demo data covers a Payments Platform team:
 
@@ -49,8 +50,9 @@ Open your Jira project and click the **Decision Ledger** tab next to Summary, Li
 - Candidates wait for a person. Find **"We will not adopt GraphQL…"**, open it and click **Confirm decision**.
   It becomes active. Nothing becomes active without a person, apart from Confluence decision items,
   which already are explicit decisions.
-- Open the Safari candidate from the browser-support update. Its panel card says **Would replace: …** ADR-002.
-  **Confirm decision** it, and ADR-002 becomes *superseded* with a link to the new decision.
+- Open the Safari candidate from the browser-support update. It says **Proposed change** and names
+  the ADR-002 decision it replaces. Click **Confirm change**, and ADR-002 moves to *Superseded & rejected*,
+  with the new decision in its history.
 
 ## 4. See a conflict on an existing issue
 
@@ -69,8 +71,11 @@ Create an issue in the same project:
 - Description: `Partners want flexible reporting queries, so we add a GraphQL endpoint next to the REST API.`
 
 After about 30 seconds, reload the issue and open the **Decisions** panel. It shows a conflict with
-the GraphQL decision you confirmed in step 3. In Confluence, every page shows a **Decisions** byline
-item with the decisions that page holds.
+the GraphQL decision you confirmed in step 3.
+
+Confluence pages are checked too. The app looks at the recently edited pages of every linked space
+every five minutes, so a page that states a new decision, or contradicts one, reaches the ledger
+within about five minutes of being saved.
 
 ## 6. Ask Rovo
 
@@ -80,9 +85,7 @@ Open Rovo chat (the Rovo button in the top bar), choose **Agents → Decision Ke
 - *Which issues contradict our decisions right now?*
 - *Is this OK: "Store ledger events in MongoDB for flexible schemas"?*
 
-Every answer names the decision, its status, the source link and a quote. Decision Keeper is listed
-twice because the app is installed in both Jira and Confluence. The two copies read the same ledger,
-so either one works.
+Every answer names the decision, its status, the source link and a quote.
 
 ## 7. Decision Ledger inside coding agents (MCP)
 
@@ -101,9 +104,8 @@ Every tool runs as the signed-in user and returns only decisions whose Jira issu
 that user can open.
 
 1. A site admin enables the tools. In Atlassian Administration, open the site, then **Connected
-   apps → Decision Ledger → Tools → Enable tools**. The app is installed in both Jira and Confluence,
-   so do this for both entries. Until both are enabled, the MCP endpoint answers that the app "is
-   not allowed to expose its tools over the external MCP endpoint".
+   apps → Decision Ledger → Tools → Enable tools**. Until they are enabled, the MCP endpoint answers
+   that the app "is not allowed to expose its tools over the external MCP endpoint".
 2. Add the server to Claude Code:
    ```bash
    claude mcp add --transport http decision-ledger https://mcp.atlassian.com/forge/f4b4ad74-84a2-4360-b08f-dd0973bdf627
@@ -120,6 +122,9 @@ that user can open.
 - **AI usage.** The admin page shows the AI calls made today and has a daily limit (default 200).
   Loading the demo data uses about 20 calls. When the limit is reached, new content waits for the
   next day's scan, and Rovo tells the user that the limit is reached.
+- **Confluence pages.** Every five minutes the app reads the 10 most recently edited pages of each
+  space linked to a project (admin page → *Space → project links*). A page is analysed once per version, so
+  unchanged pages cost no AI call. **Scan existing content** covers older pages.
 - **Turning it off.** *Scan new and edited issues and pages automatically* switches off every AI
   call.
 - **Comments on issues.** *Post a comment on issues that contradict a decision* is off by default.

@@ -91,7 +91,7 @@ const SpaceProjectMap = ({
 
   return (
     <Stack space="space.100">
-      <Text>Links a Confluence space to a Jira project so pages and issues there are checked against each other first.</Text>
+      <Text>Links a Confluence space to a Jira project. Recently edited pages in linked spaces are checked every five minutes, and pages and issues there are checked against each other first.</Text>
       {entries.map(([s, p]) => (
         <Inline key={s} space="space.100" alignBlock="center">
           <Lozenge>{s}</Lozenge>
