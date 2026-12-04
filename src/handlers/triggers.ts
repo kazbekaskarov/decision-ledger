@@ -1,4 +1,3 @@
-import { fetchPageDoc } from '../atlassian/confluence';
 import { fetchIssueDocs, postComment } from '../atlassian/jira';
 import type { Deps } from '../core/ports';
 import { checkSource } from '../core/pipeline/contradiction';
@@ -13,10 +12,6 @@ interface JiraIssueEvent {
   comment?: { id?: string };
 }
 
-interface ConfluencePageEvent {
-  atlassianId?: string;
-  content?: { id?: string };
-}
 
 /**
  * Extracts decisions from every doc (unchanged ones are skipped by hash),
@@ -71,18 +66,4 @@ async function handleJiraIssueEvent(event: JiraIssueEvent): Promise<void> {
   const checkIds = new Set([issueKey]);
   if (event.comment?.id) checkIds.add(`${issueKey}#${event.comment.id}`);
   await handleDocs(docs, checkIds, deps);
-}
-
-export async function onConfluencePageEvent(event: ConfluencePageEvent): Promise<void> {
-  console.info('[decision-ledger] confluence event', event.content?.id);
-  return logged('confluence event', () => handleConfluencePageEvent(event));
-}
-
-async function handleConfluencePageEvent(event: ConfluencePageEvent): Promise<void> {
-  const pageId = event.content?.id;
-  if (!pageId) return;
-  const deps = await buildDeps();
-  if (event.atlassianId === deps.appAccountId) return;
-  const doc = await fetchPageDoc(String(pageId));
-  await handleDocs([doc], new Set([doc.id]), deps);
 }

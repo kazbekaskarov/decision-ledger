@@ -1,7 +1,7 @@
 export { handler } from './handlers/resolvers';
-export { onJiraIssueEvent, onConfluencePageEvent } from './handlers/triggers';
+export { onJiraIssueEvent } from './handlers/triggers';
+export { onWatchSchedule } from './handlers/watch';
 export { scanConsumer } from './handlers/queue';
-export { bylineProperties } from './handlers/byline';
 export {
   searchDecisionsAction,
   getDecisionAction,

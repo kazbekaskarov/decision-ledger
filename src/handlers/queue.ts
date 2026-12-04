@@ -6,6 +6,7 @@ import { scanSources, type ScanSummary } from '../core/pipeline/extraction';
 import { withScanStatus } from '../core/scanStatus';
 import type { SourceDoc } from '../core/types';
 import { buildDeps } from './runtime';
+import { checkDemoPages } from './watch';
 
 export type ScanRequest = {
   kind: 'scan';
@@ -14,10 +15,19 @@ export type ScanRequest = {
   requestedBy: string;
 };
 
-export const scanQueue = new Queue<ScanRequest>({ key: 'scan-queue' });
+/** Extract from and check these Confluence pages, in order (used by Load demo data). */
+export type PageCheckRequest = { kind: 'pages'; pageIds: string[] };
+
+type QueueRequest = ScanRequest | PageCheckRequest;
+
+export const scanQueue = new Queue<QueueRequest>({ key: 'scan-queue' });
 
 export async function enqueueScan(request: ScanRequest): Promise<void> {
   await scanQueue.push({ body: { ...request } });
+}
+
+export async function enqueuePageCheck(pageIds: string[]): Promise<void> {
+  await scanQueue.push({ body: { kind: 'pages', pageIds: [...pageIds] } });
 }
 
 /** Bulk scan of one project and/or space, capped at MAX_SCAN_DOCS documents per run. */
@@ -51,6 +61,7 @@ async function collectAndScan(request: ScanRequest, deps: Awaited<ReturnType<typ
 }
 
 /** Queue consumer for `scan-queue` (manifest: consumer.function = scan-consumer-fn); the pushed request is `event.body`. */
-export async function scanConsumer(event: AsyncEvent<ScanRequest>): Promise<void> {
-  await runScan(event.body);
+export async function scanConsumer(event: AsyncEvent<QueueRequest>): Promise<void> {
+  if (event.body.kind === 'pages') await checkDemoPages(event.body.pageIds);
+  else await runScan(event.body);
 }

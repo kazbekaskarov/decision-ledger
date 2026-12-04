@@ -106,9 +106,9 @@ const RecordedList = ({ decisions }: { decisions: Decision[] }) => (
 
 /**
  * Conflicts, candidates and recorded decisions for one issue or page.
- * `resolverKey` is getIssuePanel or getPagePanel; `here` labels the current item in conflict cards.
+ * `resolverKey` is getIssuePanel; `here` labels the current item in conflict cards.
  */
-export const DecisionsView = ({ resolverKey, here }: { resolverKey: 'getIssuePanel' | 'getPagePanel'; here: string }) => {
+export const DecisionsView = ({ resolverKey, here }: { resolverKey: 'getIssuePanel'; here: string }) => {
   const [data, setData] = useState<PanelData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);

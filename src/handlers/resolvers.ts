@@ -9,7 +9,7 @@ import {
   supersedeDecision,
 } from '../core/lifecycle';
 import { createVisibilityFilter } from '../core/visibility';
-import { enqueueScan } from './queue';
+import { enqueuePageCheck, enqueueScan } from './queue';
 import { parseSettingsPatch, requireAdminModule } from './admin';
 import { listPickerOptions, seedDemo } from '../atlassian/demo';
 import { fetchPageDoc } from '../atlassian/confluence';
@@ -43,11 +43,6 @@ const resolver = new Resolver();
 resolver.define('getIssuePanel', async (req: ResolverRequest) => {
   const issueKey = str(req.context.extension?.issue?.key ?? req.payload.issueKey, 'issueKey');
   return getPanelData('jira_issue', issueKey, accountOf(req), await buildDeps({ cloudId: req.context.cloudId }), visible);
-});
-
-resolver.define('getPagePanel', async (req: ResolverRequest) => {
-  const pageId = str(String(req.context.extension?.content?.id ?? req.payload.pageId ?? ''), 'pageId');
-  return getPanelData('confluence_page', pageId, accountOf(req), await buildDeps({ cloudId: req.context.cloudId }), visible);
 });
 
 resolver.define('listDecisions', async (req: ResolverRequest) => {
@@ -138,7 +133,9 @@ resolver.define('loadDemoData', async (req: ResolverRequest) => {
   const seeded = await seedDemo(projectKey, spaceKey, async (pageId) => {
     await processSource(await fetchPageDoc(pageId), deps);
   });
-  await enqueueScan({ kind: 'scan', projectKey, spaceKey, requestedBy: accountOf(req) });
+  // Pages are checked in creation order, so the reversal page meets the ADR decisions it replaces.
+  await enqueuePageCheck(seeded.pageIds);
+  await enqueueScan({ kind: 'scan', projectKey, requestedBy: accountOf(req) });
   return { pagesCreated: seeded.pageIds.length, issuesCreated: seeded.issueKeys.length };
 });
 
