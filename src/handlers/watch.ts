@@ -7,8 +7,15 @@ import { handleDocs } from './triggers';
 /** Most recently modified pages read per linked space on each scheduled run. */
 export const WATCH_PAGES_PER_SPACE = 10;
 
+/**
+ * Only pages saved within this window are read. The schedule runs every five minutes, so each save
+ * is seen by two runs; the content hash claim makes the second one a no-op. Unchanged pages are never
+ * read, which keeps an idle site at one storage read per run.
+ */
+export const WATCH_WINDOW_MS = 10 * 60 * 1000;
+
 export interface PageSource {
-  listPageIds(spaceKey: string, limit: number): Promise<string[]>;
+  listPageIds(spaceKey: string, limit: number, modifiedSince: Date): Promise<string[]>;
   fetchPage(pageId: string): Promise<SourceDoc>;
 }
 
@@ -27,13 +34,14 @@ export async function checkPages(pageIds: string[], source: PageSource, deps: De
 
 /**
  * The app is installed in Jira only, so Confluence page events never reach it. Instead it reads the
- * recently modified pages of every space linked to a project and handles the ones that changed.
+ * pages saved in the last few minutes in every space linked to a project and handles them.
  */
-export async function watchLinkedSpaces(source: PageSource, deps: Deps): Promise<void> {
+export async function watchLinkedSpaces(source: PageSource, deps: Deps, now: Date = new Date()): Promise<void> {
   const settings = await deps.settings.get();
   if (!settings.autoScanEnabled) return;
+  const since = new Date(now.getTime() - WATCH_WINDOW_MS);
   for (const spaceKey of Object.keys(settings.spaceProjectMap)) {
-    const ids = await source.listPageIds(spaceKey, WATCH_PAGES_PER_SPACE);
+    const ids = await source.listPageIds(spaceKey, WATCH_PAGES_PER_SPACE, since);
     await checkPages(ids, source, deps);
   }
 }

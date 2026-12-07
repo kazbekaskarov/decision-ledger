@@ -34,3 +34,18 @@ export function pageToDoc(page: ConfluencePageJson, spaceKey: string, baseUrl: s
     updatedAt: page.version?.createdAt ?? '',
   };
 }
+
+export interface PageListEntry {
+  id: string;
+  version?: { createdAt?: string };
+}
+
+/** Ids of the listed pages whose latest version was saved at or after `since`. */
+export function recentPageIds(results: PageListEntry[], since: Date): string[] {
+  return results
+    .filter((p) => {
+      const saved = Date.parse(p.version?.createdAt ?? '');
+      return !Number.isNaN(saved) && saved >= since.getTime();
+    })
+    .map((p) => p.id);
+}

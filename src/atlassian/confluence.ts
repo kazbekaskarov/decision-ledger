@@ -1,6 +1,6 @@
 import api, { route } from '@forge/api';
 import type { SourceDoc } from '../core/types';
-import { pageToDoc, type ConfluencePageJson } from './confluenceMapping';
+import { pageToDoc, recentPageIds, type ConfluencePageJson, type PageListEntry } from './confluenceMapping';
 import { getBaseUrl, readJson } from './site';
 
 const spaceKeyCache = new Map<string, string>();
@@ -22,14 +22,16 @@ export async function fetchPageDoc(pageId: string): Promise<SourceDoc> {
   return pageToDoc(page, await spaceKeyFor(page.spaceId), await getBaseUrl());
 }
 
-export async function listSpacePageIds(spaceKey: string, limit: number): Promise<string[]> {
+/** The space's most recently modified pages (up to `limit`); with `since`, only those saved at or after it. */
+export async function listSpacePageIds(spaceKey: string, limit: number, since?: Date): Promise<string[]> {
   const spaces = await readJson<{ results?: Array<{ id: string }> }>(
     await api.asApp().requestConfluence(route`/wiki/api/v2/spaces?keys=${spaceKey}`),
   );
   const spaceId = spaces.results?.[0]?.id;
   if (!spaceId) return [];
-  const pages = await readJson<{ results?: Array<{ id: string }> }>(
+  const pages = await readJson<{ results?: PageListEntry[] }>(
     await api.asApp().requestConfluence(route`/wiki/api/v2/spaces/${spaceId}/pages?limit=${limit}&sort=-modified-date`),
   );
-  return (pages.results ?? []).map((p) => p.id);
+  const results = pages.results ?? [];
+  return since ? recentPageIds(results, since) : results.map((p) => p.id);
 }

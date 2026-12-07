@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { issueToDocs } from '../../src/atlassian/jiraMapping';
-import { pageToDoc } from '../../src/atlassian/confluenceMapping';
+import { pageToDoc, recentPageIds } from '../../src/atlassian/confluenceMapping';
 
 const BASE = 'https://kazbekaskarov.atlassian.net';
 
@@ -95,5 +95,22 @@ describe('pageToDoc', () => {
     const doc = pageToDoc({ id: '1', title: 'T', body: { atlas_doc_format: { value: '{broken' } } }, 'S', BASE);
     expect(doc.text).toBe('T');
     expect(doc.adf).toBeUndefined();
+  });
+});
+
+describe('recentPageIds', () => {
+  const since = new Date('2026-12-08T09:50:00Z');
+
+  it('keeps pages whose latest version was saved at or after the cutoff', () => {
+    const results = [
+      { id: '1', version: { createdAt: '2026-12-08T09:59:00Z' } },
+      { id: '2', version: { createdAt: '2026-12-08T09:50:00Z' } },
+      { id: '3', version: { createdAt: '2026-12-08T09:49:59Z' } },
+    ];
+    expect(recentPageIds(results, since)).toEqual(['1', '2']);
+  });
+
+  it('skips pages without a readable version date', () => {
+    expect(recentPageIds([{ id: '1' }, { id: '2', version: { createdAt: 'not a date' } }], since)).toEqual([]);
   });
 });

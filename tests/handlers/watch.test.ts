@@ -4,7 +4,7 @@ vi.mock('../../src/atlassian/jira', () => ({ fetchIssueDocs: vi.fn(), postCommen
 vi.mock('../../src/atlassian/confluence', () => ({ fetchPageDoc: vi.fn(), listSpacePageIds: vi.fn() }));
 vi.mock('../../src/handlers/runtime', () => ({ buildDeps: vi.fn() }));
 
-import { checkPages, watchLinkedSpaces, type PageSource } from '../../src/handlers/watch';
+import { checkPages, watchLinkedSpaces, WATCH_WINDOW_MS, type PageSource } from '../../src/handlers/watch';
 import { createMemoryDeps } from '../../src/storage/memory';
 import type { SourceDoc } from '../../src/core/types';
 import { FakeLlm, makeDoc } from '../fakes';
@@ -13,12 +13,15 @@ import { makeDecision } from '../helpers';
 const page = (id: string, text: string): SourceDoc =>
   makeDoc({ type: 'confluence_page', id, text, spaceKey: 'PAY', projectKey: undefined, url: `https://x/wiki/pages/${id}` });
 
-function source(pages: SourceDoc[]): PageSource & { listed: string[] } {
+function source(pages: SourceDoc[]): PageSource & { listed: string[]; since: Date[] } {
   const listed: string[] = [];
+  const since: Date[] = [];
   return {
     listed,
-    async listPageIds(spaceKey) {
+    since,
+    async listPageIds(spaceKey, _limit, modifiedSince) {
       listed.push(spaceKey);
+      since.push(modifiedSince);
       return pages.filter((p) => p.spaceKey === spaceKey).map((p) => p.id);
     },
     async fetchPage(id) {
@@ -46,6 +49,18 @@ describe('watchLinkedSpaces', () => {
 
     await watchLinkedSpaces(pages, deps);
     expect(llm.calls).toHaveLength(2);
+  });
+
+  it('asks only for pages edited within the watch window, so unchanged spaces cost no storage reads', async () => {
+    const deps = createMemoryDeps({ llm: new FakeLlm() });
+    await deps.settings.set({ spaceProjectMap: { PAY: 'KAN' } });
+    const pages = source([]);
+    const now = new Date('2026-12-08T10:00:00Z');
+
+    await watchLinkedSpaces(pages, deps, now);
+
+    expect(pages.since).toEqual([new Date(now.getTime() - WATCH_WINDOW_MS)]);
+    expect(WATCH_WINDOW_MS).toBe(10 * 60 * 1000);
   });
 
   it('does nothing when automatic scanning is turned off', async () => {
