@@ -1,10 +1,18 @@
 import api, { route } from '@forge/api';
+import { apiErrorMessage, type AtlassianProduct } from './apiError';
 
 let baseUrl: Promise<string> | null = null;
 let appAccountId: Promise<string> | null = null;
 
-async function json<T>(response: { ok: boolean; status: number; json(): Promise<unknown>; text(): Promise<string> }): Promise<T> {
-  if (!response.ok) throw new Error(`Atlassian API ${response.status}: ${await response.text()}`);
+interface ApiResponse {
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+  text(): Promise<string>;
+}
+
+async function json<T>(response: ApiResponse, product?: AtlassianProduct): Promise<T> {
+  if (!response.ok) throw new Error(apiErrorMessage(response.status, await response.text(), product));
   return (await response.json()) as T;
 }
 

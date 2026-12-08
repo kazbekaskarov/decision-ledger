@@ -9,7 +9,7 @@ async function spaceKeyFor(spaceId: string): Promise<string> {
   const cached = spaceKeyCache.get(spaceId);
   if (cached) return cached;
   const response = await api.asApp().requestConfluence(route`/wiki/api/v2/spaces/${spaceId}`);
-  const space = await readJson<{ key: string }>(response);
+  const space = await readJson<{ key: string }>(response, 'Confluence');
   spaceKeyCache.set(spaceId, space.key);
   return space.key;
 }
@@ -18,7 +18,7 @@ export async function fetchPageDoc(pageId: string): Promise<SourceDoc> {
   const response = await api
     .asApp()
     .requestConfluence(route`/wiki/api/v2/pages/${pageId}?body-format=atlas_doc_format`);
-  const page = await readJson<ConfluencePageJson & { spaceId: string }>(response);
+  const page = await readJson<ConfluencePageJson & { spaceId: string }>(response, 'Confluence');
   return pageToDoc(page, await spaceKeyFor(page.spaceId), await getBaseUrl());
 }
 
@@ -26,11 +26,13 @@ export async function fetchPageDoc(pageId: string): Promise<SourceDoc> {
 export async function listSpacePageIds(spaceKey: string, limit: number, since?: Date): Promise<string[]> {
   const spaces = await readJson<{ results?: Array<{ id: string }> }>(
     await api.asApp().requestConfluence(route`/wiki/api/v2/spaces?keys=${spaceKey}`),
+    'Confluence',
   );
   const spaceId = spaces.results?.[0]?.id;
   if (!spaceId) return [];
   const pages = await readJson<{ results?: PageListEntry[] }>(
     await api.asApp().requestConfluence(route`/wiki/api/v2/spaces/${spaceId}/pages?limit=${limit}&sort=-modified-date`),
+    'Confluence',
   );
   const results = pages.results ?? [];
   return since ? recentPageIds(results, since) : results.map((p) => p.id);

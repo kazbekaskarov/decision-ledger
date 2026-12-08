@@ -16,6 +16,7 @@ const ADR_PAGE_INDEX = 0;
 async function spaceIdFor(spaceKey: string): Promise<string> {
   const spaces = await readJson<{ results?: Array<{ id: string }> }>(
     await api.asUser().requestConfluence(route`/wiki/api/v2/spaces?keys=${spaceKey}`),
+    'Confluence',
   );
   const id = spaces.results?.[0]?.id;
   if (!id) throw new Error(`Confluence space ${spaceKey} was not found or you cannot see it`);
@@ -38,6 +39,7 @@ async function postPage(spaceId: string, title: string, page: DemoPage): Promise
 async function existingPageId(spaceId: string, title: string): Promise<string | null> {
   const pages = await readJson<{ results?: Array<{ id: string }> }>(
     await api.asUser().requestConfluence(route`/wiki/api/v2/spaces/${spaceId}/pages?title=${title}&limit=1`),
+    'Confluence',
   );
   return pages.results?.[0]?.id ?? null;
 }
@@ -52,7 +54,7 @@ async function createPage(spaceId: string, page: DemoPage): Promise<string> {
     const existing = await existingPageId(spaceId, page.title);
     if (existing) return existing;
   }
-  return (await readJson<{ id: string }>(response)).id;
+  return (await readJson<{ id: string }>(response, 'Confluence')).id;
 }
 
 async function taskTypeId(projectKey: string): Promise<string> {
@@ -119,6 +121,7 @@ export async function listPickerOptions(): Promise<{ projects: PickerOption[]; s
     ),
     readJson<{ results?: Array<{ key: string; name: string }> }>(
       await api.asUser().requestConfluence(route`/wiki/api/v2/spaces?limit=50`),
+      'Confluence',
     ),
   ]);
   return {
