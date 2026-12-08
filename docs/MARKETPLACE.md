@@ -8,7 +8,7 @@ Text and assets for the Atlassian Marketplace listing. Assets are in [`marketpla
 |---|---|
 | App name | Decision Ledger |
 | Hosting | Cloud (Forge), Runs on Atlassian |
-| Product | Jira (reads Confluence pages on the same site) |
+| Product | Jira and Confluence (the app's screens are in Jira; the Confluence installation lets it read pages) |
 | Category | Project management · Documentation |
 | Price | Free |
 | Logo | `marketplace/logo-144.png` (144×144) |

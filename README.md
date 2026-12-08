@@ -2,7 +2,8 @@
 
 A Forge app for Jira that finds the decisions a team has already made, keeps them in
 one ledger with a link and a verbatim quote, and flags new work that contradicts them. It is
-installed in Jira and reads the Confluence spaces linked to each project.
+installed in Jira and Confluence on the same site. Its screens are in Jira, and it reads the
+Confluence spaces linked to each project; the Confluence installation is what gives it access to them.
 
 - **Capture.** Confluence decision items become active decisions. The Forge LLM finds prose decisions
   in pages, issues and comments and stores them as candidates for a person to confirm.
@@ -41,6 +42,7 @@ npx tsc --noEmit        # type check
 forge lint
 forge deploy -e development
 forge install -e development -s <your-site>.atlassian.net -p jira
+forge install -e development -s <your-site>.atlassian.net -p confluence   # needed to read pages
 ```
 
 The admin page (Jira settings → Apps → Decision Ledger) has **Load demo data** to seed a project and
