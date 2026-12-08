@@ -55,7 +55,7 @@ Each image is 1840×900 with a 580×330 crop. Captions are at most 220 character
 |---|---|---|---|
 | 1 | `marketplace/highlight-1-conflict.png` | Catch contradictions in the issue | When new work goes against an active decision, the issue panel shows the decision, a verbatim quote from its source, why it conflicts, and the people to loop in. |
 | 2 | `marketplace/highlight-2-ledger.png` | One ledger for every decision | Every decision from Confluence and Jira in a project tab, with who decided, when, and a link to the source. Candidates wait for a person to confirm them. |
-| 3 | `marketplace/highlight-3-rovo.png` | Ask why, get the source | The Rovo agent Decision Keeper answers "why did we…?" with the decision, its status, a quote and the link. Coding agents get the same tools over MCP. |
+| 3 | `marketplace/highlight-3-change.png` | Decisions that change, with history | A page that reverses a decision becomes a proposed change. Confirm it, and the old decision is superseded with its history kept. |
 
 ## Data and security answers
 
