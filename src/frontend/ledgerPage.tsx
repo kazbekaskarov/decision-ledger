@@ -276,7 +276,8 @@ const App = () => {
   return (
     <Stack space="space.200">
       <Text>Confirmed decisions from this project, where they came from, and what replaced them.</Text>
-      <Textfield placeholder="Search decisions, e.g. GraphQL" value={q} onChange={(e) => setQ(e.target.value)} />
+      {/* Uncontrolled: a controlled value round-trips through the Forge bridge and drops fast keystrokes. */}
+      <Textfield placeholder="Search decisions, e.g. GraphQL" onChange={(e) => setQ(e.target.value)} />
       <Tabs id="ledger-tabs" onChange={(index) => setTab(index)}>
         <TabList>
           <Tab>Active</Tab>
