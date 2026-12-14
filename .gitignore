@@ -5,3 +5,10 @@ dist/
 coverage/
 *.log
 .env
+
+# local notes and assets, not part of the app
+docs/DEVPOST.md
+docs/VIDEO.md
+docs/MARKETPLACE.md
+docs/superpowers/
+docs/marketplace/
